@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import TtsSpeaker from '../../components/TtsSpeaker.astro';
 import { formatDate, getPublishedEntries } from '../../lib/entries';
 import { render } from 'astro:content';
 
@@ -22,6 +23,7 @@ const related = (await getPublishedEntries()).filter(
       <span>{entry.data.category}</span>
       <span>{formatDate(entry.data.date)}</span>
     </p>
+    {entry.data.tts && <TtsSpeaker />}
     <div class="prose prose-slate dark:prose-invert max-w-none prose-headings:scroll-mt-20 prose-pre:bg-slate-950">
       <Content />
     </div>

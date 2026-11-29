@@ -9,6 +9,7 @@ const entries = defineCollection({
     category: z.enum(['提示词', '技术', '面试', '论文', '工具', '金融', '生活']),
     tags: z.array(z.string()).default([]),
     draft: z.boolean().default(false),
+    tts: z.boolean().default(false),
   }),
 });
 

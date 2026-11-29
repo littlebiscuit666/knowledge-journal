@@ -1,0 +1,190 @@
+---
+// TtsSpeaker.astro — 英文点击朗读
+// 配合条目 frontmatter `tts: true` 使用，只作用于当前页 .prose 区域：
+//  - 纯英文的句子/段落/术语 → 整体一个朗读单元
+//  - 中英混排段落里的英文词组 → 单独可点
+//  - KaTeX 公式、代码块跳过，公式不进入朗读文本
+---
+
+<div
+  class="tts-hint mb-4 flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-700 dark:border-blue-800/60 dark:bg-blue-950/40 dark:text-blue-300"
+>
+  <span aria-hidden="true">🔊</span>
+  <span>点击任意英文即可朗读（长段落按句连读），再次点击同一处停止。</span>
+</div>
+
+<style is:global>
+  .tts-unit,
+  .tts-run {
+    cursor: pointer;
+    border-radius: 3px;
+    transition: background-color 0.15s ease;
+  }
+  .tts-unit:hover,
+  .tts-run:hover {
+    background-color: rgba(59, 130, 246, 0.14);
+  }
+  .tts-playing,
+  .tts-playing:hover {
+    background-color: rgba(59, 130, 246, 0.28);
+    animation: tts-pulse 1.1s ease-in-out infinite;
+  }
+  @keyframes tts-pulse {
+    50% {
+      background-color: rgba(59, 130, 246, 0.1);
+    }
+  }
+</style>
+
+<script>
+  function initTts() {
+    const prose = document.querySelector('article .prose');
+    if (!prose) return;
+
+    const SKIP = 'pre, code, .katex, script, style, a, .tts-hint';
+    const speakText = new Map<Element, string>();
+
+    // ---- 文本统计：剔除公式/代码后看中英占比 ----
+    function cleanClone(el: Element): string {
+      const clone = el.cloneNode(true) as Element;
+      clone.querySelectorAll(SKIP).forEach((n) => n.remove());
+      return (clone.textContent || '')
+        .replace(/[（(]\s*[)）]/g, '') // 公式剔除后留下的空括号
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function isEnglishDominant(el: Element): boolean {
+      const t = cleanClone(el);
+      const latin = (t.match(/[A-Za-z]/g) || []).length;
+      const cjk = (t.match(/[㐀-䶿一-鿿]/g) || []).length;
+      return latin >= 6 && cjk / (latin + cjk || 1) < 0.2;
+    }
+
+    // ---- 选定朗读单元：块级元素整体英文 → 整块；否则找其中纯英文的 strong/em；剩余走词组包裹 ----
+    const BLOCKS = 'p, li, td, th, h1, h2, h3, h4, h5, h6, figcaption, dt, dd';
+    const units: Element[] = [];
+    const candidates = Array.from(prose.querySelectorAll(BLOCKS));
+
+    for (const block of candidates) {
+      if (units.some((u) => u.contains(block))) continue;
+      if (isEnglishDominant(block)) {
+        units.push(block);
+        continue;
+      }
+      // 中英混排：块内纯英文的 strong / em 升级为独立单元
+      for (const inner of block.querySelectorAll('strong, em')) {
+        if (units.some((u) => u.contains(inner))) continue;
+        if (isEnglishDominant(inner)) units.push(inner);
+      }
+    }
+
+    for (const u of units) {
+      u.classList.add('tts-unit');
+      speakText.set(u, cleanClone(u));
+    }
+
+    // ---- 剩余文本节点里的英文词组包裹 ----
+    const RUN_RE = /[A-Za-z][A-Za-z'’\-]*(?:[ ][A-Za-z][A-Za-z'’\-]*)*/g;
+    function inUnit(node: Node): boolean {
+      const el = node.parentElement;
+      return !!el && (el.closest('.tts-unit') !== null || !!el.closest(SKIP));
+    }
+
+    const walker = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT, {
+      acceptNode: (node) =>
+        inUnit(node) || !/[A-Za-z]{3}/.test(node.nodeValue || '')
+          ? NodeFilter.FILTER_REJECT
+          : NodeFilter.FILTER_ACCEPT,
+    });
+
+    const targets: Text[] = [];
+    while (walker.nextNode()) targets.push(walker.currentNode as Text);
+
+    for (const node of targets) {
+      const text = node.nodeValue || '';
+      const frag = document.createDocumentFragment();
+      let last = 0;
+      let made = false;
+      for (const m of text.matchAll(RUN_RE)) {
+        const run = m[0].trim();
+        if (run.replace(/[^A-Za-z]/g, '').length < 3) continue;
+        if (m.index! > last) frag.append(text.slice(last, m.index));
+        const span = document.createElement('span');
+        span.className = 'tts-run';
+        span.textContent = run;
+        speakText.set(span, run);
+        frag.append(span);
+        made = true;
+        last = m.index! + m[0].length;
+      }
+      if (!made) continue;
+      if (last < text.length) frag.append(text.slice(last));
+      node.replaceWith(frag);
+    }
+
+    // ---- 语音：优先微软 Natural 在线女声，长文本按句切分防中断 ----
+    let voice: SpeechSynthesisVoice | null = null;
+    function pickVoice() {
+      const list = speechSynthesis.getVoices().filter((v) => /^en([-_]|$)/i.test(v.lang));
+      voice =
+        list.find((v) => /natural/i.test(v.name) && /en[-_]us/i.test(v.lang)) ||
+        list.find((v) => /natural/i.test(v.name)) ||
+        list.find((v) => /(aria|jenny|guy|emma|zira)/i.test(v.name)) ||
+        list.find((v) => /en[-_]us/i.test(v.lang)) ||
+        list[0] ||
+        null;
+    }
+    pickVoice();
+    speechSynthesis.onvoiceschanged = pickVoice;
+
+    let current: Element | null = null;
+    let gen = 0;
+
+    function stop() {
+      gen++;
+      speechSynthesis.cancel();
+      current?.classList.remove('tts-playing');
+      current = null;
+    }
+
+    function speak(el: Element) {
+      if (el === current) {
+        stop();
+        return;
+      }
+      stop();
+      const text = speakText.get(el);
+      if (!text) return;
+      current = el;
+      el.classList.add('tts-playing');
+      const myGen = gen;
+      const chunks = text.match(/[^.!?]+[.!?]*/g) || [text];
+      const play = (i: number) => {
+        if (gen !== myGen) return;
+        if (i >= chunks.length) {
+          stop();
+          return;
+        }
+        const utt = new SpeechSynthesisUtterance(chunks[i]);
+        if (voice) utt.voice = voice;
+        utt.lang = voice?.lang || 'en-US';
+        utt.rate = 0.92;
+        utt.onend = () => play(i + 1);
+        utt.onerror = () => stop();
+        speechSynthesis.speak(utt);
+      };
+      play(0);
+    }
+
+    prose.addEventListener('click', (e) => {
+      if (!(e.target instanceof Element)) return;
+      const target = e.target.closest('.tts-unit, .tts-run');
+      if (target) speak(target);
+    });
+
+    window.addEventListener('pagehide', stop);
+  }
+
+  initTts();
+</script>
