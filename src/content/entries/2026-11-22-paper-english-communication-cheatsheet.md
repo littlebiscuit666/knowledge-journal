@@ -11,6 +11,7 @@ tts: true
 
 > 对应论文：*Bifurcation-Sequence Reversal and Boundary Vulnerability in Mutualistic Networks with Gaussian Niche Overlap*
 > 用途：与外籍老师微信文字交流、语音/视频讨论前的词汇背诵与口语速查。
+> 配套续篇：[学术英语万用句库：放之四海皆准的沟通话术](/entries/2026-11-30-academic-english-universal-phrases/)（通用沟通句 + 被夸回应 + 发音急救包）。
 
 ---
 
