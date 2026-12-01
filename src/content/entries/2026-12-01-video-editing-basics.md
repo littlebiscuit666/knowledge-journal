@@ -1,7 +1,7 @@
 ---
 title: 视频剪辑基础知识
 date: 2026-12-01
-category: 技术
+category: 电影
 tags: [视频剪辑, 镜头语言, 蒙太奇, 剪辑节奏, 转场]
 draft: false
 ---
