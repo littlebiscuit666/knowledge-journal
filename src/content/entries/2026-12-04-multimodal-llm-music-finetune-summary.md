@@ -5,7 +5,7 @@ category: 技术
 tags: [多模态, AI音乐, ace-step, lora, gemini]
 ---
 
-从多模态大模型的原理，一路串到自己正在跑的国风音乐微调管线。配套的 ACE-Step Colab 微调提示词已单独归档：[提示词存档：ACE-Step 1.5 国风纯音乐 LoRA 微调提示词（Colab 版）](/entries/2026-12-04-acestep-colab-lora-prompt/)。
+从多模态大模型的原理，一路串到自己正在跑的国风音乐微调管线。配套的 ACE-Step Colab 微调提示词已单独归档：[提示词存档：ACE-Step 1.5 国风纯音乐 LoRA 微调提示词（Colab 版）](/entries/2026-12-04-acestep-colab-lora-prompt/)、官方教程中文全译：[译：ACE-Step 1.5 LoRA 训练官方教程](/entries/2026-12-04-acestep-lora-tutorial-zh/)。
 
 ## 一、多模态大模型的基本原理
 

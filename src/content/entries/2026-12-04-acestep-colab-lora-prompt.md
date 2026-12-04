@@ -9,6 +9,8 @@ tags: [prompt, ace-step, lora, colab, AI音乐, 微调]
 
 这版提示词的设计重心不是「教 AI 怎么训」，而是给 AI 划三条边界：**已完成的不要重做、不确定的不要编造、免费的不要乱花钱**。
 
+配套参考：ACE-Step 1.5 官方 LoRA 训练教程中文全译见 [译：ACE-Step 1.5 LoRA 训练官方教程](/entries/2026-12-04-acestep-lora-tutorial-zh/)。
+
 原文完整归档如下。
 
 ## 原文归档
