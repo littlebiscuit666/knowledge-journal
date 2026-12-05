@@ -1,0 +1,636 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import katex from 'katex';
+
+// .astro 模板的正文里 `{}` 会被编译器当成表达式，KaTeX 公式必须在这里服务端渲染好再用 set:html 注入
+const equationHtml = katex.renderToString(
+  String.raw`\dot u = u\Big(r_u + \dfrac{\beta_{11}u + \beta_{12}v}{1 + q(\beta_{11}u + \beta_{12}v)} - \eta\,\beta_{12}v - u - c_u u^2\Big), \qquad \dot v = \varepsilon\, v\Big(r_v + \dfrac{\beta_{21}u}{1 + q\beta_{21}u} - b_{22}v\Big)`,
+  { displayMode: true, throwOnError: false }
+);
+---
+
+<BaseLayout
+  title="快慢系统与极限环 · 数值模拟"
+  description="植物–传粉者互惠模型的交互式相平面模拟器（生态位韧性论文 Eq. 9–10）：RK4 数值积分、雅可比矩阵诊断、四组预设演示快慢时间尺度分离与剥削代价如何触发或消灭 Hopf 极限环。"
+>
+  <article class="mx-auto max-w-6xl">
+    <nav class="mb-4 text-sm text-slate-500 dark:text-slate-400">
+      <a href="/sims/" class="hover:text-blue-600 dark:hover:text-blue-400">← 数值模拟</a>
+    </nav>
+
+    <h1 class="mb-2 text-2xl font-bold md:text-3xl">快慢系统交互模拟：为什么会出现（或消失）极限环？</h1>
+    <p class="mb-6 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+      严格使用论文 Eq. (9)–(10) 与基准参数（a = 2.0, r<sub>v</sub> = −0.15, q = 0.50, c<sub>u</sub> = 0.80, b₂₂ = 1.0）。点击相平面任意位置可释放新轨线。
+    </p>
+
+    <div class="sim-scope">
+      <div class="presets">
+        <button class="primary" onclick="applyPreset('fastslow')">① 快慢松弛振荡 (ε=0.05, η=0.62)</button>
+        <button onclick="applyPreset('nofastslow')">② 取消快慢分离 (ε=0.60, η=0.62)</button>
+        <button onclick="applyPreset('noeta')">③ 纯互惠无剥削 (ε=0.05, η=0.00)</button>
+        <button onclick="applyPreset('nearhopf')">④ 近 Hopf 小振幅 (ε=0.05, r_u=−0.212)</button>
+        <button onclick="togglePlay()" id="btnPlay">暂停动画</button>
+      </div>
+
+      <div class="controls card">
+        <div class="ctrl-group">
+          <label><span>快慢时间尺度比 ε (传粉者/植物速度)</span><span class="ctrl-val" id="valEps">0.050</span></label>
+          <input type="range" id="slEps" min="0.01" max="1.00" step="0.01" value="0.05" />
+          <div class="ctrl-note">ε 越小 → 传粉者越慢，阻尼 −ε·b₂₂·v* 越弱，越易失稳并呈“快跳–慢爬”</div>
+        </div>
+        <div class="ctrl-group">
+          <label><span>剥削代价 η (负交叉反馈开关)</span><span class="ctrl-val" id="valEta">0.62</span></label>
+          <input type="range" id="slEta" min="0.00" max="0.72" step="0.01" value="0.62" />
+          <div class="ctrl-note">η = 0 时 J₁₂ &gt; 0（Theorem 1），无论 ε 多小都不可能有极限环</div>
+        </div>
+        <div class="ctrl-group">
+          <label><span>植物内禀增长率 r_u</span><span class="ctrl-val" id="valRu">-0.2168</span></label>
+          <input type="range" id="slRu" min="-0.2200" max="-0.1700" step="0.0004" value="-0.2168" />
+          <div class="ctrl-note">基准 Hopf 阈值 r_Hopf = −0.2104，同宿危机 r_hom ≈ −0.2178</div>
+        </div>
+      </div>
+
+      <div class="diag-bar">
+        <div class="metric">
+          <div class="k">上支平衡点 E* = (u*, v*) 状态</div>
+          <div class="v" id="mState">—</div>
+        </div>
+        <div class="metric">
+          <div class="k">雅可比迹 tr(J) = J₁₁ + J₂₂ （&gt;0 才失稳）</div>
+          <div class="v" id="mTrace">—</div>
+        </div>
+        <div class="metric">
+          <div class="k">植物正反馈 J₁₁ vs 传粉者阻尼 |J₂₂|</div>
+          <div class="v" id="mJ11J22">—</div>
+        </div>
+        <div class="metric">
+          <div class="k">交叉反馈 J₁₂ （&lt;0 才具备振荡前提）</div>
+          <div class="v" id="mJ12">—</div>
+        </div>
+      </div>
+
+      <div class="grid-main">
+        <div class="card">
+          <div class="card-title">
+            <span>(a) 相平面 (u, v) 与实时运动粒子</span>
+            <span class="hint">点击画布任意点可更换初值；箭头表示向量场</span>
+          </div>
+          <canvas id="cvPhase" width="600" height="460"></canvas>
+          <div class="legend-row">
+            <span class="leg-item"><span class="swatch" style="background:#1d4ed8"></span>快零流线吸引支 (∂u f &lt; 0)</span>
+            <span class="leg-item"><span class="swatch dashed"></span>排斥支 (∂u f &gt; 0)</span>
+            <span class="leg-item"><span class="swatch" style="background:#047857"></span>慢零流线 (g=0)</span>
+            <span class="leg-item"><span class="swatch" style="background:#dc2626"></span>轨线/极限环</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">
+            <span>(b) 对应时间序列 u(t), v(t)</span>
+            <span class="hint">蓝色 = 植物 u(t)（快），绿色 = 传粉者 v(t)（慢）</span>
+          </div>
+          <canvas id="cvTime" width="600" height="460"></canvas>
+          <div class="legend-row">
+            <span class="leg-item"><span class="swatch" style="background:#1d4ed8"></span>植物丰度 u(t)</span>
+            <span class="leg-item"><span class="swatch" style="background:#047857"></span>传粉者丰度 v(t)</span>
+            <span class="leg-item" id="txtPeriod" style="font-weight:600;color:#1e293b"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="explain" id="explainBox"></div>
+    </div>
+
+    <section class="mt-10 space-y-6 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+      <div>
+        <h2 class="mb-2 text-lg font-bold text-slate-900 dark:text-slate-100">模型与数值方法</h2>
+        <p>
+          模拟器求解的是植物–传粉者互惠系统的无量纲方程（快变量 = 植物丰度 <i>u</i>，慢变量 = 传粉者丰度 <i>v</i>）：
+        </p>
+        <div class="my-3 overflow-x-auto" set:html={equationHtml} />
+        <p>
+          轨线用四阶 Runge–Kutta（RK4）积分得到；平衡点在上支慢零流线上做扫描 + 二分求根；雅可比矩阵解析计算，
+          用迹 tr(<i>J</i>) 与交叉项 J₁₂ 的符号即时诊断 Hopf 失稳条件。全部计算在浏览器本地完成，零后端。
+        </p>
+      </div>
+
+      <div>
+        <h2 class="mb-2 text-lg font-bold text-slate-900 dark:text-slate-100">四个预设分别回答什么</h2>
+        <ul class="list-disc space-y-1.5 pl-5">
+          <li><b>① 快慢松弛振荡</b>：基准参数。ε 小到传粉者跟不上植物，植物正反馈压过传粉者阻尼，tr(<i>J</i>) &gt; 0 触发 Hopf 失稳，出现「快跳–慢爬」极限环。</li>
+          <li><b>② 取消快慢分离</b>：仅把 ε 调大到 0.60。传粉者阻尼 |J₂₂| 压过植物正反馈 J₁₁，迹转负，振荡被阻尼耗散——快慢分离是必要条件之一。</li>
+          <li><b>③ 纯互惠无剥削</b>：η = 0。交叉反馈 J₁₂ &gt; 0，系统是严格合作单调系统，由 Theorem 1 无论 ε 多小都不可能有极限环——剥削代价是另一个必要条件。</li>
+          <li><b>④ 近 Hopf 小振幅</b>：r<sub>u</sub> 拉到阈值 −0.212 附近，临界慢化的小振幅振荡，用于观察分岔点两侧的行为差异。</li>
+        </ul>
+      </div>
+
+      <div>
+        <h2 class="mb-2 text-lg font-bold text-slate-900 dark:text-slate-100">怎么玩</h2>
+        <ul class="list-disc space-y-1.5 pl-5">
+          <li>拖三个滑杆实时改参数；顶部按钮一键切换预设、暂停/继续动画。</li>
+          <li>点击左图相平面任意位置 = 换一个初值重新积分，可以试探同宿分界线附近的灭绝域。</li>
+          <li>把 r<sub>u</sub> 拉到最左（越过同宿危机 r<sub>hom</sub> ≈ −0.2178）会看到轨线坠向原点灭绝——这是另一个值得玩的分岔。</li>
+          <li>下方蓝色解释框会根据当前参数自动生成「为什么有/没有极限环」的判定说明，可直接对照滑杆读。</li>
+        </ul>
+      </div>
+    </section>
+
+<style is:global>
+  .sim-scope {
+    color: #0f172a;
+  }
+  .sim-scope .presets {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;
+  }
+  .sim-scope button {
+    border: 1px solid #cbd5e1; background: #fff; color: #0f172a;
+    padding: 6px 12px; border-radius: 7px; font-size: 13px; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .sim-scope button:hover { background: #eff6ff; border-color: #93c5fd; }
+  .sim-scope button.primary { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+  .sim-scope button.primary:hover { background: #1e40af; }
+  .sim-scope .grid-main {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;
+  }
+  @media (max-width: 920px) { .sim-scope .grid-main { grid-template-columns: 1fr; } }
+  .sim-scope .card {
+    background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px;
+    padding: 12px 14px; box-shadow: 0 1px 3px rgba(15,23,42,0.05);
+  }
+  .sim-scope .card-title {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 14px; font-weight: 600; margin-bottom: 8px; color: #1e293b;
+  }
+  .sim-scope .hint { font-size: 12px; font-weight: 400; color: #475569; }
+  .sim-scope canvas {
+    width: 100%; height: auto; display: block; border-radius: 6px;
+    background: #ffffff; cursor: crosshair;
+  }
+  .sim-scope .controls {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 14px;
+  }
+  @media (max-width: 920px) { .sim-scope .controls { grid-template-columns: 1fr; } }
+  .sim-scope .ctrl-group label {
+    display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 4px;
+  }
+  .sim-scope .ctrl-val { font-family: ui-monospace, Consolas, monospace; color: #1d4ed8; }
+  .sim-scope input[type="range"] { width: 100%; accent-color: #1d4ed8; cursor: pointer; }
+  .sim-scope .ctrl-note { font-size: 12px; color: #475569; margin-top: 2px; }
+  .sim-scope .diag-bar {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px;
+  }
+  @media (max-width: 920px) { .sim-scope .diag-bar { grid-template-columns: repeat(2, 1fr); } }
+  .sim-scope .metric {
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px;
+  }
+  .sim-scope .metric .k { font-size: 11.5px; color: #475569; }
+  .sim-scope .metric .v { font-size: 15px; font-weight: 700; font-family: ui-monospace, Consolas, monospace; margin-top: 2px; }
+  .sim-scope .badge-osc { color: #dc2626; }
+  .sim-scope .badge-st  { color: #047857; }
+  .sim-scope .badge-ext { color: #64748b; }
+  .sim-scope .legend-row {
+    display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #334155; margin-top: 6px;
+  }
+  .sim-scope .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+  .sim-scope .swatch { width: 16px; height: 3px; display: inline-block; border-radius: 2px; }
+  .sim-scope .swatch.dashed { background: repeating-linear-gradient(90deg, #1d4ed8 0 5px, transparent 5px 9px); }
+  .sim-scope .explain {
+    font-size: 13px; color: #334155; background: #eff6ff; border: 1px solid #bfdbfe;
+    border-radius: 8px; padding: 10px 14px;
+  }
+  .sim-scope .explain b { color: #1e3a8a; }
+</style>
+
+<script is:inline>
+// Exact baseline parameters from Table 1 (a = 2.0, n = 50)
+const N1 = 50, alpha11 = 0.95, alpha12 = 0.35, alpha21 = 0.55;
+const b22 = 1.0, q = 0.50, c_u = 0.80, rv = -0.15, a_fixed = 2.0;
+
+function S_n_exact(a, n) {
+  let s = 1.0;
+  for (let m = 1; m < n; m++) {
+    s += 2.0 * (1.0 - m / n) * Math.exp(-(m * m) / (4.0 * a * a));
+  }
+  return s;
+}
+const Sn = S_n_exact(a_fixed, N1);
+const beta11 = alpha11 * (Sn - 1.0);
+const beta12 = alpha12 * Sn;
+const beta21 = alpha21 * Sn;
+
+let params = { eps: 0.05, eta: 0.62, ru: -0.2168 };
+let initUV = [0.22, 0.35];
+let playing = true;
+let animIdx = 0;
+let simData = null;
+
+function vSlow(u) {
+  const S21 = beta21 * u;
+  return Math.max((rv + S21 / (1.0 + q * S21)) / b22, 0.0);
+}
+
+function rhs(u, v, p) {
+  const uc = Math.max(u, 0), vc = Math.max(v, 0);
+  const S1 = beta11 * uc + beta12 * vc;
+  const g1 = S1 / (1.0 + q * S1);
+  const S21 = beta21 * uc;
+  const g2 = S21 / (1.0 + q * S21);
+  const du = uc * (p.ru + g1 - p.eta * beta12 * vc - uc - c_u * uc * uc);
+  const dv = p.eps * vc * (rv + g2 - b22 * vc);
+  return [du, dv];
+}
+
+function findEquilibria(p) {
+  const uMin = Math.abs(rv) / (beta21 * (1.0 - q * Math.abs(rv)));
+  function H(u) {
+    const v = vSlow(u);
+    const S1 = beta11 * u + beta12 * v;
+    return p.ru + S1 / (1.0 + q * S1) - p.eta * beta12 * v - u - c_u * u * u;
+  }
+  const roots = [];
+  const N = 800;
+  let prevU = uMin + 1e-4, prevH = H(prevU);
+  for (let i = 1; i <= N; i++) {
+    const u = uMin + 1e-4 + (0.75 - uMin) * (i / N);
+    const h = H(u);
+    if (prevH * h <= 0) {
+      let lo = prevU, hi = u, flo = prevH;
+      for (let it = 0; it < 40; it++) {
+        const mid = 0.5 * (lo + hi);
+        const fm = H(mid);
+        if (flo * fm <= 0) { hi = mid; } else { lo = mid; flo = fm; }
+      }
+      const ur = 0.5 * (lo + hi);
+      roots.push({ u: ur, v: vSlow(ur) });
+    }
+    prevU = u; prevH = h;
+  }
+  let saddle = null, upper = null;
+  if (roots.length === 1) upper = roots[0];
+  else if (roots.length >= 2) { saddle = roots[0]; upper = roots[roots.length - 1]; }
+
+  let jac = null;
+  if (upper) {
+    const u = upper.u, v = upper.v;
+    const S1 = beta11 * u + beta12 * v;
+    const S21 = beta21 * u;
+    const dg1 = 1.0 / ((1.0 + q * S1) ** 2);
+    const dg2 = 1.0 / ((1.0 + q * S21) ** 2);
+    const J11 = u * (dg1 * beta11 - 1.0 - 2.0 * c_u * u);
+    const J12 = u * beta12 * (dg1 - p.eta);
+    const J21 = p.eps * v * dg2 * beta21;
+    const J22 = -p.eps * b22 * v;
+    const tr = J11 + J22;
+    const det = J11 * J22 - J12 * J21;
+    jac = { J11, J12, J21, J22, tr, det };
+  }
+  return { saddle, upper, jac, uMin };
+}
+
+function rk4Integrate(u0, v0, p, Tmax, dt) {
+  const steps = Math.floor(Tmax / dt);
+  const ts = [], us = [], vs = [], spd = [];
+  let u = u0, v = v0;
+  const stride = 2;
+  for (let i = 0; i <= steps; i++) {
+    if (i % stride === 0) {
+      const [du, dv] = rhs(u, v, p);
+      ts.push(i * dt); us.push(u); vs.push(v);
+      spd.push(Math.hypot(du, dv));
+    }
+    const [k1u, k1v] = rhs(u, v, p);
+    const [k2u, k2v] = rhs(u + 0.5 * dt * k1u, v + 0.5 * dt * k1v, p);
+    const [k3u, k3v] = rhs(u + 0.5 * dt * k2u, v + 0.5 * dt * k2v, p);
+    const [k4u, k4v] = rhs(u + dt * k3u, v + dt * k3v, p);
+    u = Math.max(u + (dt / 6.0) * (k1u + 2 * k2u + 2 * k3u + k4u), 0);
+    v = Math.max(v + (dt / 6.0) * (k1v + 2 * k2v + 2 * k3v + k4v), 0);
+  }
+  return { ts, us, vs, spd };
+}
+
+function recompute() {
+  const eq = findEquilibria(params);
+  // Integrate long enough to see full relaxation / convergence
+  const Tmax = params.eps < 0.08 ? 600 : 320;
+  const dt = 0.08;
+  const traj = rk4Integrate(initUV[0], initUV[1], params, Tmax, dt);
+
+  // Measure tail amplitude & approximate period
+  const n = traj.us.length;
+  const half = Math.floor(n * 0.45);
+  let umin = Infinity, umax = -Infinity;
+  for (let i = half; i < n; i++) {
+    if (traj.us[i] < umin) umin = traj.us[i];
+    if (traj.us[i] > umax) umax = traj.us[i];
+  }
+  const amp = umax - umin;
+  const peaks = [];
+  for (let i = half + 1; i < n - 1; i++) {
+    if (traj.us[i] > traj.us[i - 1] && traj.us[i] >= traj.us[i + 1] && traj.us[i] > umin + 0.5 * amp) {
+      peaks.push(traj.ts[i]);
+    }
+  }
+  const period = peaks.length >= 2 ? (peaks[peaks.length - 1] - peaks[0]) / (peaks.length - 1) : null;
+
+  simData = { eq, traj, amp, period };
+  animIdx = 0;
+  updateDiagnostics();
+  drawAll();
+}
+
+function updateDiagnostics() {
+  const { eq, amp, period } = simData;
+  const mState = document.getElementById("mState");
+  const mTrace = document.getElementById("mTrace");
+  const mJ11J22 = document.getElementById("mJ11J22");
+  const mJ12 = document.getElementById("mJ12");
+  const txtPeriod = document.getElementById("txtPeriod");
+  const explain = document.getElementById("explainBox");
+
+  if (!eq.upper || !eq.jac) {
+    mState.innerHTML = `<span class="badge-ext">无正平衡点（灭绝）</span>`;
+    mTrace.textContent = "—"; mJ11J22.textContent = "—"; mJ12.textContent = "—";
+    txtPeriod.textContent = "";
+    explain.innerHTML = "<b>当前状态：</b>参数已越过鞍结分岔点，不存在正共存平衡点，轨线直接坠向灭绝原点 (0,0)。";
+    return;
+  }
+  const { J11, J12, J22, tr } = eq.jac;
+  const uEnd = simData.traj.us[simData.traj.us.length - 1];
+  let stateHtml = "";
+  if (uEnd < 1e-3) {
+    stateHtml = `<span class="badge-ext">轨线坠入灭绝 (越过鞍点分界线)</span>`;
+  } else if (tr > 0 && amp > 0.005) {
+    stateHtml = `<span class="badge-osc">不稳定焦点 → 极限环振荡</span>`;
+  } else {
+    stateHtml = `<span class="badge-st">稳定平衡点 (无极限环)</span>`;
+  }
+  mState.innerHTML = stateHtml;
+  mTrace.innerHTML = `<span class="${tr > 0 ? 'badge-osc' : 'badge-st'}">${tr >= 0 ? '+' : ''}${tr.toFixed(4)}</span>`;
+  mJ11J22.textContent = `J₁₁=${J11 >= 0 ? '+' : ''}${J11.toFixed(4)} vs |J₂₂|=${Math.abs(J22).toFixed(4)}`;
+  mJ12.innerHTML = `<span class="${J12 < 0 ? 'badge-osc' : 'badge-st'}">${J12 >= 0 ? '+' : ''}${J12.toFixed(4)}</span>`;
+  txtPeriod.textContent = (amp > 0.005 && period) ? `观测周期 T ≈ ${period.toFixed(1)}，振幅 Δu ≈ ${amp.toFixed(3)}` : "轨线收敛至稳态平衡";
+
+  // Dynamic plain-language explanation answering the user's exact question
+  if (params.eta < 0.01) {
+    explain.innerHTML = `<b>为什么现在没有极限环？（Theorem 1，纯互惠极限）：</b>虽然 ε = ${params.eps.toFixed(2)} 很小，但 η = 0 使得交叉反馈 <b>J₁₂ = +${J12.toFixed(4)} &gt; 0</b>（传粉者始终促进植物）。系统是严格合作单调系统，数学上绝对不可能产生极限环，轨线单调收敛到平衡点。`;
+  } else if (tr <= 0 && J11 > 0) {
+    explain.innerHTML = `<b>为什么“不加快慢分离”就没有极限环？</b>此时剥削反转已经成立（J₁₂ = ${J12.toFixed(4)} &lt; 0）且植物存在自促进正反馈（J₁₁ = +${J11.toFixed(4)} &gt; 0），但因为 <b>ε = ${params.eps.toFixed(2)} 太大</b>，传粉者的负阻尼 <b>|J₂₂| = ε·b₂₂·v* = ${Math.abs(J22).toFixed(4)}</b> 压过了 J₁₁，导致迹 <b>tr(J) = ${tr.toFixed(4)} ≤ 0</b>，振荡被阻尼直接耗散掉，轨线螺旋缩回平衡点！试着把 ε 往左拉小看看。`;
+  } else if (tr > 0 && uEnd >= 1e-3) {
+    explain.innerHTML = `<b>为什么快慢系统出现“快跳–慢爬”极限环？</b>两个条件同时满足：(1) 剥削代价 η = ${params.eta.toFixed(2)} 让 J₁₂ = ${J12.toFixed(4)} &lt; 0（形成捕食型负反馈）；(2) <b>ε = ${params.eps.toFixed(2)} 足够小</b>，使传粉者阻尼 |J₂₂| = ${Math.abs(J22).toFixed(4)} 弱于植物正反馈 J₁₁ = +${J11.toFixed(4)}，迹 tr(J) = +${tr.toFixed(4)} &gt; 0 触发 Hopf 失稳。于是植物 u 沿水平方向瞬时“快跳”（左/右冲出虚线排斥支），落到蓝实线吸引支或低谷后再随传粉者 v 以 O(ε) 速率“慢爬”，循环往复形成极限环。`;
+  } else {
+    explain.innerHTML = `<b>当前状态：</b>平衡点处于稳定区或当前初值/参数位于同宿灭绝域内（可点击相平面靠近蓝色吸引支的位置，或把 r_u 略微调大观察极限环）。`;
+  }
+}
+
+function drawPhase() {
+  const cv = document.getElementById("cvPhase");
+  const ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+  const pad = { l: 56, r: 18, t: 18, b: 44 };
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+  const uMax = 0.48, vMax = 0.56;
+  const toX = u => pad.l + (u / uMax) * pw;
+  const toY = v => pad.t + ph - (v / vMax) * ph;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // Grid
+  ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 1;
+  for (let u = 0; u <= uMax + 1e-9; u += 0.1) {
+    ctx.beginPath(); ctx.moveTo(toX(u), pad.t); ctx.lineTo(toX(u), pad.t + ph); ctx.stroke();
+  }
+  for (let v = 0; v <= vMax + 1e-9; v += 0.1) {
+    ctx.beginPath(); ctx.moveTo(pad.l, toY(v)); ctx.lineTo(pad.l + pw, toY(v)); ctx.stroke();
+  }
+
+  // Subtle vector field arrows (normalized direction + speed color)
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.45)"; ctx.lineWidth = 1;
+  for (let iu = 1; iu <= 13; iu++) {
+    for (let iv = 1; iv <= 11; iv++) {
+      const u = (iu / 14) * uMax, v = (iv / 12) * vMax;
+      const [du, dv] = rhs(u, v, params);
+      const sx = du / uMax, sy = -dv / vMax;
+      const mag = Math.hypot(sx, sy);
+      if (mag < 1e-9) continue;
+      const len = 13;
+      const dx = (sx / mag) * len, dy = (sy / mag) * len;
+      const x0 = toX(u), y0 = toY(v);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + dx, y0 + dy); ctx.stroke();
+    }
+  }
+
+  // Fast nullcline f(u,v)/u = 0 via scanning u and solving for v (may have 0, 1, or 2 roots)
+  const attrPts = [], repPts = [];
+  for (let iu = 2; iu <= 320; iu++) {
+    const u = (iu / 320) * uMax;
+    function F1(v) {
+      const S1 = beta11 * u + beta12 * v;
+      return params.ru + S1 / (1.0 + q * S1) - params.eta * beta12 * v - u - c_u * u * u;
+    }
+    let prevV = 0.0, prevF = F1(0.0);
+    for (let iv = 1; iv <= 120; iv++) {
+      const v = (iv / 120) * vMax;
+      const fv = F1(v);
+      if (prevF * fv <= 0) {
+        let lo = prevV, hi = v, flo = prevF;
+        for (let k = 0; k < 24; k++) {
+          const mid = 0.5 * (lo + hi);
+          const fm = F1(mid);
+          if (flo * fm <= 0) hi = mid; else { lo = mid; flo = fm; }
+        }
+        const vr = 0.5 * (lo + hi);
+        const S1 = beta11 * u + beta12 * vr;
+        const dFdu = beta11 / ((1.0 + q * S1) ** 2) - 1.0 - 2.0 * c_u * u;
+        if (dFdu <= 0) attrPts.push([u, vr]); else repPts.push([u, vr]);
+      }
+      prevV = v; prevF = fv;
+    }
+  }
+
+  // Draw fast nullcline points cleanly as curves
+  ctx.fillStyle = "#1d4ed8";
+  for (const [u, v] of attrPts) { ctx.fillRect(toX(u) - 1.4, toY(v) - 1.4, 2.8, 2.8); }
+  ctx.fillStyle = "#60a5fa";
+  for (let i = 0; i < repPts.length; i += 3) {
+    const [u, v] = repPts[i];
+    ctx.fillRect(toX(u) - 1.4, toY(v) - 1.4, 2.8, 2.8);
+  }
+
+  // Slow nullcline g(u,v)/v = 0
+  ctx.strokeStyle = "#047857"; ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  let started = false;
+  for (let iu = 0; iu <= 240; iu++) {
+    const u = (iu / 240) * uMax;
+    const v = vSlow(u);
+    if (v > 0 && v <= vMax) {
+      if (!started) { ctx.moveTo(toX(u), toY(v)); started = true; }
+      else ctx.lineTo(toX(u), toY(v));
+    }
+  }
+  ctx.stroke();
+
+  // Trajectory
+  const { traj, eq } = simData;
+  ctx.strokeStyle = "rgba(220, 38, 38, 0.88)"; ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  for (let i = 0; i < traj.us.length; i++) {
+    const x = toX(traj.us[i]), y = toY(traj.vs[i]);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Equilibria
+  // Origin
+  ctx.fillStyle = "#0f172a"; ctx.fillRect(toX(0) - 4, toY(0) - 4, 8, 8);
+  if (eq.saddle) {
+    const sx = toX(eq.saddle.u), sy = toY(eq.saddle.v);
+    ctx.fillStyle = "#64748b";
+    ctx.beginPath(); ctx.moveTo(sx, sy - 6); ctx.lineTo(sx + 6, sy); ctx.lineTo(sx, sy + 6); ctx.lineTo(sx - 6, sy); ctx.closePath(); ctx.fill();
+  }
+  if (eq.upper) {
+    ctx.fillStyle = "#7c3aed";
+    ctx.beginPath(); ctx.arc(toX(eq.upper.u), toY(eq.upper.v), 5.5, 0, 2 * Math.PI); ctx.fill();
+  }
+
+  // Animated moving dot along trajectory
+  const idx = Math.min(animIdx, traj.us.length - 1);
+  const px = toX(traj.us[idx]), py = toY(traj.vs[idx]);
+  ctx.fillStyle = "#fde047"; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(px, py, 6.2, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+
+  // Axes & labels
+  ctx.strokeStyle = "#334155"; ctx.lineWidth = 1.4;
+  ctx.strokeRect(pad.l, pad.t, pw, ph);
+  ctx.fillStyle = "#334155"; ctx.font = "12px sans-serif"; ctx.textAlign = "center";
+  for (let u = 0; u <= uMax + 1e-9; u += 0.1) {
+    ctx.fillText(u.toFixed(1), toX(u), pad.t + ph + 16);
+  }
+  ctx.fillText("植物丰度 u (快变量)", pad.l + pw / 2, H - 8);
+  ctx.textAlign = "right";
+  for (let v = 0; v <= vMax + 1e-9; v += 0.1) {
+    ctx.fillText(v.toFixed(1), pad.l - 7, toY(v) + 4);
+  }
+  ctx.save(); ctx.translate(15, pad.t + ph / 2); ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = "center"; ctx.fillText("传粉者丰度 v (慢变量)", 0, 0); ctx.restore();
+}
+
+function drawTime() {
+  const cv = document.getElementById("cvTime");
+  const ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+  const pad = { l: 54, r: 18, t: 18, b: 44 };
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+  const { traj } = simData;
+  const Tmax = traj.ts[traj.ts.length - 1];
+  const yMax = 0.56;
+  const toX = t => pad.l + (t / Tmax) * pw;
+  const toY = y => pad.t + ph - (y / yMax) * ph;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 1;
+  for (let y = 0; y <= yMax + 1e-9; y += 0.1) {
+    ctx.beginPath(); ctx.moveTo(pad.l, toY(y)); ctx.lineTo(pad.l + pw, toY(y)); ctx.stroke();
+  }
+
+  // Plants u(t)
+  ctx.strokeStyle = "#1d4ed8"; ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  for (let i = 0; i < traj.ts.length; i++) {
+    const x = toX(traj.ts[i]), y = toY(traj.us[i]);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Pollinators v(t)
+  ctx.strokeStyle = "#047857"; ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  for (let i = 0; i < traj.ts.length; i++) {
+    const x = toX(traj.ts[i]), y = toY(traj.vs[i]);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Synced vertical time cursor
+  const idx = Math.min(animIdx, traj.ts.length - 1);
+  const cx = toX(traj.ts[idx]);
+  ctx.strokeStyle = "rgba(15, 23, 42, 0.35)"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(cx, pad.t); ctx.lineTo(cx, pad.t + ph); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#fde047"; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.arc(cx, toY(traj.us[idx]), 5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, toY(traj.vs[idx]), 5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+
+  ctx.strokeStyle = "#334155"; ctx.lineWidth = 1.4;
+  ctx.strokeRect(pad.l, pad.t, pw, ph);
+  ctx.fillStyle = "#334155"; ctx.font = "12px sans-serif"; ctx.textAlign = "center";
+  for (let k = 0; k <= 5; k++) {
+    const tv = (Tmax * k) / 5;
+    ctx.fillText(tv.toFixed(0), toX(tv), pad.t + ph + 16);
+  }
+  ctx.fillText("时间 t", pad.l + pw / 2, H - 8);
+  ctx.textAlign = "right";
+  for (let y = 0; y <= yMax + 1e-9; y += 0.1) {
+    ctx.fillText(y.toFixed(1), pad.l - 7, toY(y) + 4);
+  }
+  ctx.save(); ctx.translate(15, pad.t + ph / 2); ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = "center"; ctx.fillText("群落丰度 u(t), v(t)", 0, 0); ctx.restore();
+}
+
+function drawAll() { drawPhase(); drawTime(); }
+
+function tick() {
+  if (playing && simData) {
+    animIdx = (animIdx + 6) % simData.traj.us.length;
+    drawAll();
+  }
+  requestAnimationFrame(tick);
+}
+
+function togglePlay() {
+  playing = !playing;
+  document.getElementById("btnPlay").textContent = playing ? "暂停动画" : "继续动画";
+}
+
+function syncSliders() {
+  document.getElementById("slEps").value = params.eps;
+  document.getElementById("slEta").value = params.eta;
+  document.getElementById("slRu").value = params.ru;
+  document.getElementById("valEps").textContent = params.eps.toFixed(2);
+  document.getElementById("valEta").textContent = params.eta.toFixed(2);
+  document.getElementById("valRu").textContent = params.ru.toFixed(4);
+}
+
+function applyPreset(name) {
+  if (name === "fastslow") { params = { eps: 0.05, eta: 0.62, ru: -0.2168 }; initUV = [0.22, 0.35]; }
+  else if (name === "nofastslow") { params = { eps: 0.60, eta: 0.62, ru: -0.2168 }; initUV = [0.22, 0.35]; }
+  else if (name === "noeta") { params = { eps: 0.05, eta: 0.00, ru: -0.2168 }; initUV = [0.15, 0.25]; }
+  else if (name === "nearhopf") { params = { eps: 0.05, eta: 0.62, ru: -0.2120 }; initUV = [0.22, 0.38]; }
+  syncSliders();
+  recompute();
+}
+
+document.getElementById("slEps").addEventListener("input", e => { params.eps = parseFloat(e.target.value); syncSliders(); recompute(); });
+document.getElementById("slEta").addEventListener("input", e => { params.eta = parseFloat(e.target.value); syncSliders(); recompute(); });
+document.getElementById("slRu").addEventListener("input", e => { params.ru = parseFloat(e.target.value); syncSliders(); recompute(); });
+
+document.getElementById("cvPhase").addEventListener("click", e => {
+  const cv = e.target;
+  const rect = cv.getBoundingClientRect();
+  const sx = (e.clientX - rect.left) * (cv.width / rect.width);
+  const sy = (e.clientY - rect.top) * (cv.height / rect.height);
+  const pad = { l: 56, r: 18, t: 18, b: 44 };
+  const u = ((sx - pad.l) / (cv.width - pad.l - pad.r)) * 0.48;
+  const v = (1 - (sy - pad.t) / (cv.height - pad.t - pad.b)) * 0.56;
+  if (u > 0.005 && u < 0.475 && v > 0.005 && v < 0.555) {
+    initUV = [u, v];
+    recompute();
+  }
+});
+
+syncSliders();
+recompute();
+tick();
+</script>
+  </article>
+</BaseLayout>

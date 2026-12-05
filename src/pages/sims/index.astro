@@ -1,0 +1,49 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SIMS } from '../../lib/sims';
+---
+
+<BaseLayout title="数值模拟 · 每日所学" description="站内交互式数值模拟索引：动力系统相平面、微分方程数值积分等可玩的科学计算 Demo 合集。">
+  <article class="mx-auto max-w-3xl">
+    <h1 class="mb-2 text-2xl font-bold md:text-3xl">数值模拟</h1>
+    <p class="mb-8 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+      学习论文时顺手写的交互式数值模拟都收在这里：每个都是浏览器里实时演算、可以直接上手玩的模拟器，
+      页面内附模型方程、数值方法和参数说明。持续新增中。
+    </p>
+
+    <div class="grid gap-5 sm:grid-cols-2">
+      {
+        SIMS.map((sim) => (
+          <a
+            href={`/sims/${sim.slug}/`}
+            class="group block overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+          >
+            <div
+              class="h-28 w-full border-b border-slate-200 dark:border-slate-800"
+              style={`background: ${sim.preview}; background-color: #0b1220;`}
+              aria-hidden="true"
+            />
+            <div class="p-5">
+              <div class="flex items-center gap-2">
+                <h3 class="font-semibold leading-snug transition-colors group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                  {sim.title}
+                </h3>
+                <span class="ml-auto flex gap-1.5">
+                  {sim.tags.map((tag) => (
+                    <span class="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                      #{tag}
+                    </span>
+                  ))}
+                </span>
+              </div>
+              <p class="mt-1.5 text-sm leading-relaxed text-slate-500 dark:text-slate-400">{sim.description}</p>
+              {sim.source && (
+                <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">📎 {sim.source}</p>
+              )}
+            </div>
+          </a>
+        ))
+      }
+    </div>
+  </article>
+</BaseLayout>
