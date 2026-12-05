@@ -16,23 +16,33 @@ draft: false
 
 在正共存平衡点处，将之前推导的雅可比矩阵记为
 
-$$J = \begin{pmatrix} A & B \\ \varepsilon C & -\varepsilon D \end{pmatrix}$$
+$$
+J = \begin{pmatrix} A & B \\ \varepsilon C & -\varepsilon D \end{pmatrix}
+$$
 
 其中
 
-$$\begin{aligned} A &= u^*\left[\frac{\beta_{11}}{(1+qS)^2} - 1 - 2c_u u^*\right], \\ B &= u^*\beta_{12}\left[\frac{1}{(1+qS)^2} - \eta\right], \\ C &= \frac{v^*\beta_{21}}{(1+q\beta_{21}u^*)^2}, \\ D &= b_{22}v^*. \end{aligned}$$
+$$
+\begin{aligned} A &= u^*\left[\frac{\beta_{11}}{(1+qS)^2} - 1 - 2c_u u^*\right], \\ B &= u^*\beta_{12}\left[\frac{1}{(1+qS)^2} - \eta\right], \\ C &= \frac{v^*\beta_{21}}{(1+q\beta_{21}u^*)^2}, \\ D &= b_{22}v^*. \end{aligned}
+$$
 
 因此，
 
-$$\operatorname{tr}J = A - \varepsilon D$$
+$$
+\operatorname{tr}J = A - \varepsilon D
+$$
 
-$$\det J = -\varepsilon(AD + BC)$$
+$$
+\det J = -\varepsilon(AD + BC)
+$$
 
 ## 2. Hopf 分岔条件
 
 令迹为零、行列式为正，得到
 
-$$\boxed{\begin{cases} A = \varepsilon D, \\ BC < -\varepsilon D^2. \end{cases}}$$
+$$
+\boxed{\begin{cases} A = \varepsilon D, \\ BC < -\varepsilon D^2. \end{cases}}
+$$
 
 进一步验证横截条件与第一 Lyapunov 系数，即可确定是否为超临界 Hopf 分岔。
 
@@ -40,7 +50,9 @@ $$\boxed{\begin{cases} A = \varepsilon D, \\ BC < -\varepsilon D^2. \end{cases}}
 
 令行列式为零：
 
-$$\boxed{AD + BC = 0}$$
+$$
+\boxed{AD + BC = 0}
+$$
 
 再验证零特征值的单重性及鞍结分岔的非退化条件。
 
@@ -48,7 +60,9 @@ $$\boxed{AD + BC = 0}$$
 
 ## 4. 快子系统折叠点
 
-$$\boxed{A = 0}$$
+$$
+\boxed{A = 0}
+$$
 
 这里的 $A$ 应在正丰度临界流形上计算，而不局限于完整系统的平衡点。
 
@@ -67,6 +81,8 @@ $$\boxed{A = 0}$$
 
 我认为下一步最有研究价值的是推导两条分岔边界的斜率
 
-$$\frac{dr_u^{\mathrm{Hopf}}}{da}, \qquad \frac{dr_u^{\mathrm{SN}}}{da}$$
+$$
+\frac{dr_u^{\mathrm{Hopf}}}{da}, \qquad \frac{dr_u^{\mathrm{SN}}}{da}
+$$
 
 如果能够从理论上证明两者**符号相反**，就有望为论文中的**分岔序列反转**提供解析解释，而不仅仅依赖数值实验。

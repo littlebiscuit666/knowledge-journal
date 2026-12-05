@@ -89,11 +89,15 @@ draft: false
 
 神经网络本质上是一个可学习的复合函数：
 
-$$y = f_\theta(x)$$
+$$
+y = f_\theta(x)
+$$
 
 通过损失函数衡量预测误差，通过反向传播计算梯度，再通过梯度下降更新参数：
 
-$$\theta_{t+1} = \theta_t - \eta \nabla_\theta L$$
+$$
+\theta_{t+1} = \theta_t - \eta \nabla_\theta L
+$$
 
 激活函数负责引入非线性，否则多层线性网络仍然可以合并为单层线性变换。
 
@@ -103,21 +107,31 @@ $$\theta_{t+1} = \theta_t - \eta \nabla_\theta L$$
 
 假设一句话包含 $n$ 个 Token，每个 Token 具有 $d$ 维特征，则输入矩阵为：
 
-$$X \in \mathbb{R}^{n \times d}$$
+$$
+X \in \mathbb{R}^{n \times d}
+$$
 
 余弦相似度可以用于衡量向量之间的方向相似性：
 
-$$\operatorname{sim}(a,b) = \frac{a^\top b}{\|a\|\,\|b\|}$$
+$$
+\operatorname{sim}(a,b) = \frac{a^\top b}{\|a\|\,\|b\|}
+$$
 
 ### 第三课：Attention
 
 注意力机制的本质是由输入数据动态决定的信息传播过程。
 
-$$Q = XW_Q, \quad K = XW_K, \quad V = XW_V$$
+$$
+Q = XW_Q, \quad K = XW_K, \quad V = XW_V
+$$
 
-$$A = \operatorname{softmax}\left(\frac{QK^\top}{\sqrt{d_k}}\right)$$
+$$
+A = \operatorname{softmax}\left(\frac{QK^\top}{\sqrt{d_k}}\right)
+$$
 
-$$Y = AV$$
+$$
+Y = AV
+$$
 
 假设 5 个 Token、每个 Token 有 64 维特征，并且投影维度保持不变，三个中间量的含义是：
 
@@ -127,7 +141,9 @@ $$Y = AV$$
 
 其中：
 
-$$y_{ik} = \sum_{j=1}^{n} a_{ij}\, v_{jk}$$
+$$
+y_{ik} = \sum_{j=1}^{n} a_{ij}\, v_{jk}
+$$
 
 核心理解：
 
@@ -140,7 +156,9 @@ $$y_{ik} = \sum_{j=1}^{n} a_{ij}\, v_{jk}$$
 
 从复杂网络角度，可以将 Attention 理解为：
 
-$$\boxed{Y = A(X)\,XW_V}$$
+$$
+\boxed{Y = A(X)\,XW_V}
+$$
 
 即一种可学习的、非线性的动态网络信息传播机制。
 
