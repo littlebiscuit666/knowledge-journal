@@ -68,6 +68,6 @@ draft: false
 
 感知层"光影" ⬜ → ✅。当前进度：✅×6 · 🔶×7 · ⬜×3（剩：主题、质感、独创性；其中"空间与层次"把两个 🔶 一起转正）。
 
-**下一课预告**：**空间与层次——为什么有些画面像一张贴纸，有些画面却像一个真实的世界？**
+**下一课**：空间与层次已发布 → [第五课：空间与层次](/entries/2026-12-17-aesthetics-space-depth-lesson5/)（一次转正空间/层次/比例三维）。
 
 **关联条目**：[课程大纲](/entries/2026-12-17-aesthetics-course-syllabus/) · [前三课](/entries/2026-12-17-aesthetics-composition-color-lessons/) · [六步框架](/entries/2026-12-17-aesthetics-creation-six-steps/)
