@@ -76,14 +76,14 @@ tccli cvm DescribeInstances --profile intl   # 国际站查资源
 
 ## 六、部署链路现状与自动化计划
 
-**现状**：香港服务器 `/var/www/pubreach` 的站点文件来自站点仓库 `edgeone-static` 分支最新提交（`2f53dd8`）打包直传，服务器上没有手改过任何网页代码，线上与仓库完全一致。
+**现状**：香港服务器 `/var/www/<站点目录>` 的站点文件来自站点仓库 `edgeone-static` 分支最新提交（`2f53dd8`）打包直传，服务器上没有手改过任何网页代码，线上与仓库完全一致。
 
 **与托管平台的区别**：Vercel / EdgeOne Pages 自带监听，`git push` 即自动上线；自建轻量服务器默认**不感知 GitHub 更新**——不配自动化的话，服务器会一直停在旧版本。
 
 **推荐方案：GitHub Actions 自动部署**
 
 1. GitHub 为唯一版本源，以后永远只改代码推 GitHub，绝不在服务器上手改网页
-2. 每次 `edgeone-static`（或 main 的 `public/` 目录）更新，Actions 自动走 SSH + rsync 把最新文件同步到服务器 `/var/www/pubreach`，全程几十秒
+2. 每次 `edgeone-static`（或 main 的 `public/` 目录）更新，Actions 自动走 SSH + rsync 把最新文件同步到服务器 `/var/www/<站点目录>`，全程几十秒
 3. 顺手把部署状态文档和服务器 Caddy 配置也收进仓库，防止以后忘记线上是怎么配的
 
 状态：方案已定，待实施。
