@@ -14,7 +14,7 @@ draft: false
 
 | 通道 | 入口 | 结果 |
 |---|---|---|
-| SSH 香港服务器 | `ssh pubreach-hk` | ✅ 直连成功 |
+| SSH 香港服务器 | `ssh <hk主机别名>` | ✅ 直连成功 |
 | tccli 国际站 | `tccli --profile intl` | ✅ 查询正常 |
 | EdgeOne CLI | `edgeone` | ✅ 已登录，账号一致 |
 | tccli 国内站 | `tccli --profile default` | ✅ 此前已验证 |
@@ -26,8 +26,8 @@ draft: false
 
 | 项目 | 配置 |
 |---|---|
-| 实例名称 | Ubuntu-zcUh |
-| 实例 ID | lhins-m2e8ddbb |
+| 实例名称 | Ubuntu-****（已脱敏） |
+| 实例 ID | lhins-****（已脱敏） |
 | 公网 IP | 43.129.x.x（已脱敏） |
 | 规格 | 2 核 / 4 GB / 70 GB SSD |
 | 带宽 | 30 Mbps |
@@ -35,16 +35,16 @@ draft: false
 | 自动续费 | ❌ 未开启 |
 | 运行状态 | 🟢 正常 |
 
-⚠️ 自动续费没开，2027-01 中旬前记得手动续费或补开自动续费。服务器上跑着 Caddy 托管静态站（pubreach.org），80/443 对外。
+⚠️ 自动续费没开，2027-01 中旬前记得手动续费或补开自动续费。服务器上跑着 Caddy 托管静态主站，80/443 对外。
 
 ## 三、EdgeOne 资源
 
 | 站点 | 套餐 | 状态 | 自动续费 |
 |---|---|---|---|
-| pubreach.org | Personal | 🟢 Active | ✅ 已开启 |
-| makers-workspace | Free | 🟡 Pending | ❌ 未开启 |
+| 主站域名 | Personal | 🟢 Active | ✅ 已开启 |
+| Makers 项目站点 | Free | 🟡 Pending | ❌ 未开启 |
 
-两个套餐本身状态正常。makers-workspace 还在 Pending，后续要么推进部署要么先放着。
+两个套餐本身状态正常。Makers 项目站点还在 Pending，后续要么推进部署要么先放着。
 
 ## 四、知识点：国内站 vs 国际站是两套独立账号
 
@@ -72,4 +72,18 @@ tccli cvm DescribeInstances --profile intl   # 国际站查资源
 | 配置 CDN、DNS、HTTPS | 视写入权限 |
 | 部署 EdgeOne Makers 项目 | 视部署权限 |
 
-以后指挥 AI 干活只要说清目标环境：**国内站 `default` / 国际站 `intl` / 香港服务器 `pubreach-hk`**。
+以后指挥 AI 干活只要说清目标环境：**国内站 `default` / 国际站 `intl` / 香港服务器 `<hk主机别名>`**。
+
+## 六、部署链路现状与自动化计划
+
+**现状**：香港服务器 `/var/www/pubreach` 的站点文件来自站点仓库 `edgeone-static` 分支最新提交（`2f53dd8`）打包直传，服务器上没有手改过任何网页代码，线上与仓库完全一致。
+
+**与托管平台的区别**：Vercel / EdgeOne Pages 自带监听，`git push` 即自动上线；自建轻量服务器默认**不感知 GitHub 更新**——不配自动化的话，服务器会一直停在旧版本。
+
+**推荐方案：GitHub Actions 自动部署**
+
+1. GitHub 为唯一版本源，以后永远只改代码推 GitHub，绝不在服务器上手改网页
+2. 每次 `edgeone-static`（或 main 的 `public/` 目录）更新，Actions 自动走 SSH + rsync 把最新文件同步到服务器 `/var/www/pubreach`，全程几十秒
+3. 顺手把部署状态文档和服务器 Caddy 配置也收进仓库，防止以后忘记线上是怎么配的
+
+状态：方案已定，待实施。
