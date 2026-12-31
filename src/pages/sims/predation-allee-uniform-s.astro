@@ -1,0 +1,47 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="50物种捕食网络·统一自限模型 · 数值模拟"
+  description="最终研究模型的交互式模拟器：50 物种生态位捕食网络 + 迁入 B 与 Allee 效应 + 统一自限 s=0.06。拖动主参数 p 实时 RK4 积分，四个预设演示 Hopf 点 p≈0.270958 前后的振荡消失与鞍结点 p≈0.934397 前后的物种 23 丰度折叠。"
+>
+  <article class="mx-auto max-w-6xl">
+    <nav class="mb-4 text-sm text-slate-500 dark:text-slate-400">
+      <a href="/sims/" class="hover:text-blue-600 dark:hover:text-blue-400">← 数值模拟</a>
+    </nav>
+
+    <h1 class="mb-2 text-2xl font-bold md:text-3xl">50 物种捕食网络 · 统一自限 s + Allee 效应</h1>
+    <p class="mb-6 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+      最终研究模型的交互式模拟器。蓝色项借鉴 Gao 等人的迁入与 Allee 效应；网络仍为捕食关系，编号大的物种捕食编号小的物种，双方作用符号相反。每次调参都从所选初值重新 RK4 积分（浏览器本地 Web Worker，零后端）。
+    </p>
+
+    <iframe
+      src="/sims/predation-allee-uniform-s.html"
+      title="50物种捕食网络统一自限模型交互模拟"
+      class="w-full rounded-xl border border-slate-200 bg-white dark:border-slate-700"
+      style="height:1500px"
+      loading="lazy"
+    ></iframe>
+
+    <section class="mt-8 space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+      <div>
+        <h2 class="mb-2 text-lg font-bold text-slate-900 dark:text-slate-100">模型</h2>
+        <p>
+          B + r·x(1−x/K)(x/C−1) 为迁入与强 Allee 效应项，方括号内为死亡率、统一自限 s·x 与退化参数 (1−p) 调制的捕食交互。
+          生态位矩阵 W：i&lt;j（被捕食）取 −a<sub>ij</sub>，i&gt;j（捕食增益）取 ε·a<sub>ij</sub>，a<sub>ij</sub> = α·exp[−(i−j)²/(4σ²)]。
+        </p>
+      </div>
+      <div>
+        <h2 class="mb-2 text-lg font-bold text-slate-900 dark:text-slate-100">默认参数下的两个临界点（同一条平衡分支）</h2>
+        <ul class="list-disc space-y-1.5 pl-5">
+          <li><b>超临界 Hopf，p ≈ 0.270958</b>：周期振荡转为稳定平衡——预设①（p=0.00，振荡）与②（p=0.35，趋稳）。</li>
+          <li><b>鞍结分岔，p ≈ 0.934397</b>：第 23 个物种丰度突降——预设③「折叠前 0.9343」与④「折叠后 0.9345」从鞍结点平衡态出发对比，临界点附近收敛很慢，建议延长模拟时长 T。</li>
+        </ul>
+      </div>
+      <p>
+        「自动扫描 p (0→1)」按钮以 0.01 步长自动递增并重积分，可直观看到整条时间序列随 p 的形态变化；末段波动仅作观察，不能单独判定分岔。
+      </p>
+    </section>
+  </article>
+</BaseLayout>

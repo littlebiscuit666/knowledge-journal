@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+捕食网络 · 50 物种时间演化</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --text: #18202c;
+    --muted: #5f6c7b;
+    --border: #e2e6ed;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --osc: #d97706;
+    --steady: #059669;
+    --decay: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 20px;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  .container {
+    max-width: 1280px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  header {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 650;
+  }
+  .formula {
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 15px;
+    color: #2c3e50;
+    background: #f8fafc;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .main-grid {
+    display: grid;
+    grid-template-columns: 310px 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 960px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+  }
+  .p-hero {
+    background: var(--accent-soft);
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 16px;
+  }
+  .p-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+  }
+  .p-header label {
+    font-weight: 650;
+    font-size: 15px;
+    color: #1e3a8a;
+  }
+  .p-val {
+    font-size: 24px;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+  }
+  input[type="range"] {
+    width: 100%;
+    cursor: pointer;
+    accent-color: var(--accent);
+  }
+  .presets {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    border-radius: 7px;
+    padding: 6px 8px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn:hover { background: #f1f5f9; border-color: #cbd5e1; }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .btn-primary:hover { background: #1d4ed8; }
+  .play-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .play-row .btn { flex: 1; padding: 7px 10px; font-size: 12.5px; }
+
+  .section-title {
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin: 14px 0 10px;
+  }
+  .ctrl {
+    margin-bottom: 11px;
+  }
+  .ctrl-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 3px;
+  }
+  .ctrl-top span:last-child {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: #334155;
+  }
+
+  .chart-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+  @media (max-width: 680px) {
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+  }
+  .metric {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+  }
+  .metric .k {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-bottom: 3px;
+  }
+  .metric .v {
+    font-size: 16px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 650;
+  }
+  .badge-osc { background: #fef3c7; color: #b45309; }
+  .badge-steady { background: #d1fae5; color: #047857; }
+  .badge-decay { background: #fee2e2; color: #b91c1c; }
+
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+    height: 490px;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    border-radius: 8px;
+  }
+  .hint {
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+ 
+.grid2,.presets{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.main-grid{grid-template-columns:324px minmax(0,1fr)}
+.chart-card{position:sticky;top:10px;min-width:0}
+.p-val{width:115px;font-size:18px;background:white;border:1px solid #bfdbfe;border-radius:6px;padding:5px}
+select,summary{font:inherit;color:#334155;cursor:pointer}
+select{padding:6px;background:white;border:1px solid var(--border);border-radius:6px}
+summary{font-size:13px;font-weight:bold;margin:6px 0 14px}
+.note{font-size:12px;line-height:1.7;color:#475569}
+.bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:13px}
+#value{color:var(--accent);font-weight:bold}
+#info{background:#eff6ff;border-radius:8px;padding:10px 13px}
+.canvas-wrap{height:clamp(300px,49vh,560px)}
+.ctrl{margin-bottom:8px}.ctrl-top{margin:0}
+.grid2 .btn{padding:7px 2px}
+@media(max-width:960px){.main-grid{grid-template-columns:minmax(0,1fr)}.chart-card{position:static}.panel{padding:10px}body{padding:8px}.chart-card{padding:9px}}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>50 物种捕食网络 · 共享捕食通量</h1>
+    <div class="formula">
+      dxᵢ/dt = B + r xᵢ (1 − xᵢ/K)(xᵢ/C − 1) − mᵢxᵢ + <strong style="color:#2057ae">(1 − p) [ ε ∑<sub>j&lt;i</sub> Fᵢⱼ − ∑<sub>j&gt;i</sub> Fⱼᵢ ]</strong>　 Fᵢⱼ = aᵢⱼ xᵢxⱼ / (1 + h xⱼ)
+    </div>
+  </header>
+
+  <div class="main-grid">
+    <!-- 左侧控制面板 -->
+    <div class="panel">
+      <div class="p-hero">
+        <div class="p-header">
+          <label for="pSlider">主参数 p（交互衰减）</label>
+          <input type="number" id="pDisplay" class="p-val" min="0" max="1" step="0.000001" value="0" aria-label="输入 p">
+        </div>
+        <input id="pSlider" type="range" min="0" max="1" step="0.000001" value="0">
+        <div class="note"><div class="bar"><button class="btn" onclick="nudge(-1)">− 0.00001</button><button class="btn" onclick="nudge(1)">+ 0.00001</button></div><br>点击预设恢复参数及对应临界点初值</div>
+        <div class="presets">
+         <button class="btn" onclick="demo(0)">Hopf 前 · 0.494</button><button class="btn" onclick="demo(1)">Hopf 后 · 0.496</button>
+         <button class="btn" onclick="demo(2)">鞍结前 · 0.59190</button><button class="btn" onclick="demo(3)">鞍结后 · 0.59214</button>
+        </div>
+        <div class="play-row">
+          <button class="btn btn-primary" id="playBtn" onclick="togglePlay()">▶ 自动扫描 p (0→1)</button>
+          <button class="btn" onclick="resetParams()">重置默认</button>
+        </div>
+      </div>
+
+            <div class="ctrl">
+        <div class="ctrl-top"><span>模拟时长 T</span><span id="tVal">120</span></div>
+        <input id="tSlider" type="range" min="40" max="4000" step="20" value="120" />
+      </div>
+<div class="section-title">所有物种共用 · 迁入与 Allee 效应</div><div class="ctrl"><div class="ctrl-top"><span>迁入量 B</span><span id="BVal"></span></div><input type="range" id="BSlider" min="0" max="0.01" step="0.0001" value="0.001"></div><div class="ctrl"><div class="ctrl-top"><span>Allee 项强度 r</span><span id="rVal"></span></div><input type="range" id="rSlider" min="0" max="0.2" step="0.001" value="0.05"></div><div class="ctrl"><div class="ctrl-top"><span>增长上限参数 K</span><span id="KVal"></span></div><input type="range" id="KSlider" min="1.1" max="5" step="0.05" value="2"></div><div class="ctrl"><div class="ctrl-top"><span>Allee 阈值参数 C</span><span id="CVal"></span></div><input type="range" id="CSlider" min="0.1" max="1" step="0.01" value="0.5"></div><details><summary>原捕食网络参数</summary>
+
+      <div class="ctrl">
+        <div class="ctrl-top"><span>饱和系数 h</span><span id="hVal">0.40</span></div>
+        <input id="hSlider" type="range" min="0" max="1.5" step="0.001" value="0.025" />
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-top"><span>生态位宽度 &sigma;</span><span id="sigmaVal">6.0</span></div>
+        <input id="sigmaSlider" type="range" min="2" max="15" step="0.5" value="6.0" />
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-top"><span>捕食强度 &alpha;</span><span id="alphaVal">0.75</span></div>
+        <input id="alphaSlider" type="range" min="0.2" max="1.5" step="0.05" value="0.75" />
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-top"><span>丰度转化系数 &varepsilon;</span><span id="epsVal">1.15</span></div>
+        <input id="epsSlider" type="range" min="0.5" max="1.5" step="0.05" value="1.15" />
+      </div>
+      </details>
+    </div>
+
+    <!-- 右侧主图表 -->
+    <div class="chart-card">
+      <div class="metrics">
+        <div class="metric">
+          <div class="k">末段表现</div>
+          <div class="v" id="regimeBadge"><span class="badge badge-osc">持续波动</span></div>
+        </div>
+        <div class="metric">
+          <div class="k">丰度 > 0.01</div>
+          <div class="v" id="survAll">50 / 50</div>
+        </div>
+        <div class="metric">
+          <div class="k">末态总丰度</div>
+          <div class="v" id="survPred">37 / 37</div>
+        </div>
+        <div class="metric">
+          <div class="k">末段最大峰峰值</div>
+          <div class="v" id="maxAmp">0.000</div>
+        </div>
+      </div>
+
+      <div class="bar"><label>曲线 <select id="species"><option value="-1">全部 50 个物种</option></select></label><label>初值 <select id="init"><option value="hopf">Hopf 点平衡态</option><option value="fold">鞍结点平衡态</option><option value="base">原始随机初值</option><option value="saved" disabled>上次保存的末态</option></select></label><span id="value"></span></div>
+<div class="bar"><button class="btn" onclick="pick(-1)">全部 50 种</button><button class="btn" onclick="pick(34)">放大物种 35</button><button class="btn" onclick="pick(4)">放大物种 5</button><button class="btn" onclick="saveEnd()">以末态为新初值</button><label><input type="checkbox" id="delta">相对初值的变化量</label></div><div class="canvas-wrap">
+        <canvas id="simCanvas"></canvas>
+      </div>
+
+      <div class="hint">
+        <span>颜色对应物种编号 1–50 · 末段取最后 28%</span>
+        <span id="perfInfo"></span></div>
+<div class="note" id="info"></div>
+<div class="note">每次调 p 都从选定初值重新积分。两个预设组分别使用同一分支的两个临界平衡态。跨组比较请点相应预设，直接拖动 p 会保留当前初值。多稳态下初值会影响结果。自动扫描逐点重算，不进行分支延拓。<br>编号大的物种捕食编号小的物种。aᵢⱼ = α exp[−(i−j)²/(4σ²)]，mᵢ 固定为原网络基准值。末段变化不能单独判定分岔。</div><div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==========================================================
+const seeds={"hopf": [3.484060754559208, 0.001586539138704389, 4.392464597065065, 0.004313677866416566, 3.2622834363284787, 0.0013459738219319655, 4.573178611876252, 0.00385296209576434, 4.15899214365439, 0.0033815427140712765, 3.8600537943146636, 0.0019226429247788622, 7.031871418171841, 0.002280608317874192, 4.295461355249541, 0.0026992577261919027, 4.344559973206274, 0.00258506136402617, 4.786643357914443, 0.00451934393468026, 4.138771592890275, 0.00285286868471299, 4.694639139907563, 0.004044358096643259, 4.341830133075187, 0.0025018607836063728, 4.494705920869099, 0.0025610733138579853, 4.448636949946061, 0.001987546040083834, 4.749345548892679, 0.004705812821883164, 4.355038083405482, 0.0026434563772209023, 4.837257511153453, 0.12805243058851143, 3.1390365502869138, 1.4698657399554036, 2.940109307652721, 1.7072759045597719, 2.2697232003122974, 2.150480650812905, 1.908776548509118, 2.303423726020102, 1.9233367518070557, 2.233571505147028, 1.8361987014197385, 1.6064904729985388, 2.2542273929329393, 8.331069565889951], "fold": [4.66813622640856, 0.002608930909923402, 4.894732936905536, 0.003143855363855328, 5.314926692554541, 0.10018496910846804, 2.787935814410909, 2.4020328245532525, 3.113852389115799, 1.7149443429865314, 3.1863025673579832, 1.7967852205843418, 7.893942322316127, 0.004017807339135867, 5.265456041351824, 0.005762051870861085, 5.436632169742549, 0.009405174467008273, 5.613812331796734, 0.01582886798192337, 5.159331305884321, 0.011338742610793725, 5.531589882754574, 0.020022040506263623, 5.226610271370096, 0.005695939449534564, 5.328118844560374, 0.0056968936228232545, 5.356751502364546, 0.0042893429752607175, 5.4154516044152965, 0.08873437987041669, 5.19544972964086, 0.19851245577810803, 4.073907615114818, 1.2097122348553941, 3.322128397887733, 1.8180466575845113, 3.625139540704201, 1.6177731767181407, 2.9643053924770633, 2.137770542143238, 2.489565005297607, 2.4455261943172983, 2.4453650680899357, 2.429304839283763, 2.3169710389728957, 1.6585333450097877, 3.3343227349952596, 7.709418543069815], "base": [1.281972634792328, 1.0212740337476134, 1.2923797186464072, 1.3056470667943358, 0.757803070358932, 1.0884967187419534, 1.2698699407279492, 0.6252303645014763, 0.7485512057319283, 0.6216988874599337, 0.9901919338852168, 0.9599165828898549, 1.0452798234298826, 1.1165555236861109, 1.190897098183632, 0.7633520783856511, 0.6597557038068771, 1.154470493271947, 1.3549881974235176, 0.7098387261852622, 0.8883565487340093, 1.3196463786065578, 1.3478941855952145, 0.743698175251484, 0.696474058739841, 1.332896131835878, 0.8695696657523513, 1.183531192690134, 1.2745006145909428, 1.3121585043147208, 0.8367436122149229, 0.8506444828584789, 0.6749130776152015, 0.7039834255352616, 1.1675437223166227, 0.9302895380184054, 0.8687449241057038, 1.3095030929893254, 0.9143566297367215, 0.8957683112472296, 1.1082110550254582, 0.7671910248696804, 0.7472187558189034, 1.1666959704831243, 0.869279900752008, 1.394816186465323, 0.7310929298400879, 0.8340029660612345, 0.9346844410523772, 0.86889663990587], "m": [-7.4866856528218335, -6.793061648343906, -6.286766947087196, -5.639533142859908, -5.104394263497715, -4.59776792638258, -4.287345451581657, -3.774568679115591, -3.1669462804815547, -2.9473215779157806, -2.5367118277784297, -2.349136373125108, -1.960116028672069, 0.04844669963830763, 0.16953697217539018, 0.30077915137280753, 0.41275611454335753, 0.4981756502381731, 0.6063654734177287, 0.7102690718065554, 0.8020361343433197, 0.6518965801229278, 0.7051416077696645, 0.724073966686553, 0.7960506496878779, 0.775945400722175, 0.7282754762280744, 0.7870673622587125, 0.7462229877825253, 0.91330540103894, 0.8220304073558371, 0.8988900613544888, 1.0324890169681968, 1.1023619858726459, 1.1672758665624152, 1.2820620628292976, 1.3465908329295613, 1.5032566317538978, 1.7974512946605175, 2.0842232360100192, 2.2580918538955017, 2.6036724178217434, 2.861161651889345, 3.261648784009181, 3.704676751508393, 4.199051956799334, 4.712632106566232, 5.048046910106446, 5.598738607397354, 6.163869305837078]};let saved;
+function turboColor(t) {
+  t = Math.max(0, Math.min(1, t));
+  const r = Math.max(0, Math.min(1, 0.1357 + t * (4.6153 + t * (-42.6603 + t * (132.1310 + t * (-152.9423 + t * 59.2863))))));
+  const g = Math.max(0, Math.min(1, 0.0914 + t * (2.1941 + t * (4.8429 + t * (-14.1850 + t * (4.2772 + t * 2.8295))))));
+  const b = Math.max(0, Math.min(1, 0.1066 + t * (12.6419 + t * (-60.5820 + t * (110.3627 + t * (-89.9031 + t * 27.3482))))));
+  return `rgb(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)})`;
+}
+
+// ==========================================================
+// 3. 模型构造与四阶龙格-库塔 (RK4) 数值求解
+// ==========================================================
+const S = 50;
+const lineColors = Array.from({ length: S }, (_, i) => turboColor(i / (S - 1)));
+
+function getParams() {
+  return {
+    B:+el("BSlider").value,r:+el("rSlider").value,K:+el("KSlider").value,C:+el("CSlider").value,initial:el("init").value==="saved"?saved:seeds[el("init").value],m:seeds.m,
+    p: parseFloat(document.getElementById('pSlider').value),
+    h: parseFloat(document.getElementById('hSlider').value),
+    sigma: parseFloat(document.getElementById('sigmaSlider').value),
+    alpha: parseFloat(document.getElementById('alphaSlider').value),
+    eps: parseFloat(document.getElementById('epsSlider').value),
+    T: parseFloat(document.getElementById('tSlider').value),
+  };
+}
+
+function simulate(params) {
+  const t0 = performance.now();
+  const { p, h, T } = params;
+  const mVec=params.m,W=new Float64Array(S*S);
+  for(let i=0;i<S;i++)for(let j=0;j<S;j++)if(i!==j)W[S*i+j]=params.alpha*Math.exp(-((i-j)**2)/(4*params.sigma**2))*(j<i?params.eps:-1);
+  const oneMinusP = 1.0 - p;
+
+  const {B,r,K,C}=params; const dt = params.alpha>1||params.sigma>9||params.C<.3 ? .01 : .02;
+  const totalSteps = Math.round(T / dt);
+  const stride = Math.max(1, Math.ceil(totalSteps / 12000));
+  const nFrames = Math.ceil(totalSteps / stride) + 1;
+
+  const times = new Float64Array(nFrames);
+  const traj = new Float64Array(nFrames * S);
+
+  const x = new Float64Array(params.initial);
+  const k1 = new Float64Array(S);
+  const k2 = new Float64Array(S);
+  const k3 = new Float64Array(S);
+  const k4 = new Float64Array(S);
+  const tmp = new Float64Array(S);
+  const sat = new Float64Array(S);
+
+  function deriv(state, out) {
+    for (let j = 0; j < S; j++) {
+      const v = state[j] > 0 ? state[j] : 0;
+      sat[j] = v / (1.0 + h * v);
+    }
+    for (let i = 0; i < S; i++) {
+      const xi = state[i] > 0 ? state[i] : 0;
+      if (xi === 0) { out[i] = B; continue; }
+      let sum = 0.0;
+      const row = i * S;
+      for(let j=0;j<i;j++)sum+=W[row+j]*sat[j];
+      let loss=0;for(let j=i+1;j<S;j++)loss+=W[row+j]*state[j];
+      sum+=loss/(1+h*xi);
+      out[i] = B + xi * (r*(1-xi/K)*(xi/C-1) -mVec[i]  + oneMinusP * sum);
+    }
+  }
+
+  let frame = 0;
+  times[0] = 0;
+  traj.set(x, 0);
+
+  for (let step = 1; step <= totalSteps; step++) {
+    deriv(x, k1);
+    for (let i = 0; i < S; i++) tmp[i] = Math.max(0, x[i] + 0.5 * dt * k1[i]);
+    deriv(tmp, k2);
+    for (let i = 0; i < S; i++) tmp[i] = Math.max(0, x[i] + 0.5 * dt * k2[i]);
+    deriv(tmp, k3);
+    for (let i = 0; i < S; i++) tmp[i] = Math.max(0, x[i] + dt * k3[i]);
+    deriv(tmp, k4);
+    for (let i = 0; i < S; i++) {
+      const next = x[i] + (dt / 6.0) * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]);
+      if (!(next>=0 && next<500)) throw Error('数值超出范围，请减小参数变化'); x[i]=next;
+    }
+    if ((step % stride === 0 || step===totalSteps) && frame + 1 < nFrames) {
+      frame++;
+      times[frame] = step * dt;
+      traj.set(x, frame * S);
+    }
+  }
+
+  // 统计末段振幅与存活物种
+  const tailStart = Math.floor(frame * 0.72);
+  let maxAmp = 0.0;
+  let yMax = 0.5;
+  for (let f = 0; f <= frame; f++) {
+    const base = f * S;
+    for (let i = 0; i < S; i++) {
+      if (traj[base + i] > yMax) yMax = traj[base + i];
+    }
+  }
+  for (let i = 0; i < S; i++) {
+    let mn = Infinity, mx = -Infinity;
+    for (let f = tailStart; f <= frame; f++) {
+      const v = traj[f * S + i];
+      if (v < mn) mn = v;
+      if (v > mx) mx = v;
+    }
+    if (mx - mn > maxAmp) maxAmp = mx - mn;
+  }
+
+  let survAll = 0, survPred = 0;
+  const lastBase = frame * S;
+  for (let i = 0; i < S; i++) {
+    if (traj[lastBase + i] > 1e-2) {
+      survAll++;
+      
+    }
+  }
+
+  const elapsed = (performance.now() - t0).toFixed(1);
+  return { times, traj, nUsed: frame + 1, yMax, maxAmp, survAll, total:x.reduce((a,b)=>a+b,0), elapsed };
+}
+
+// ==========================================================
+// 4. 高清 Canvas 绘图
+// ==========================================================
+function drawChart(res, params) {
+  const canvas = document.getElementById('simCanvas');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(rect.height * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const W = rect.width;
+  const H = rect.height;
+  const padL = 56, padR = 68, padT = 20, padB = 42;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+
+  const pick=+el('species').value;
+  const delta=el('delta').checked;
+  const valAt=(f,i)=>res.traj[f*S+i]-(delta?res.traj[i]:0);
+  let top=-Infinity,lower=Infinity;
+  for(let i=0;i<S;i++)if(pick<0||i===pick)for(let f=0;f<res.nUsed;f++){let v=valAt(f,i);top=Math.max(top,v);lower=Math.min(lower,v)}
+  if(pick<0&&!delta)lower=0;
+  const margin=Math.max(.0001,(top-lower)*.06);
+  lower=delta?lower-margin:Math.max(0,lower-margin);
+  const yTop=top+margin-lower;
+  const T = params.T;
+
+  // 网格线
+  ctx.strokeStyle = '#e8edf3';
+  ctx.lineWidth = 1;
+  ctx.font = '11.5px -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.fillStyle = '#64748b';
+
+  const nYTicks = 5;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let k = 0; k <= nYTicks; k++) {
+    const val = (yTop * k) / nYTicks;
+    const y = padT + plotH - (val / yTop) * plotH;
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(padL + plotW, y);
+    ctx.stroke();
+    ctx.fillText((val+lower).toFixed(yTop<.01?5:yTop<1?3:2), padL - 8, y);
+  }
+
+  const nXTicks = W<480?3:6;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  for (let k = 0; k <= nXTicks; k++) {
+    const tVal = (T * k) / nXTicks;
+    const x = padL + (tVal / T) * plotW;
+    ctx.beginPath();
+    ctx.moveTo(x, padT);
+    ctx.lineTo(x, padT + plotH);
+    ctx.stroke();
+    ctx.fillText(Math.round(tVal), x, padT + plotH + 7);
+  }
+
+  // 绘制 50 条物种曲线
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(padL, padT, plotW, plotH);
+  ctx.clip();
+
+  ctx.lineWidth = 1.15;
+  ctx.globalAlpha = 0.82;
+  const { times, traj, nUsed } = res;
+  for (let i = 0; i < S; i++) {
+    if(pick>=0 && i!==pick)continue; ctx.lineWidth=pick<0?1.1:2; ctx.strokeStyle = lineColors[i];
+    ctx.beginPath();
+    for (let f = 0; f < nUsed; f++) {
+      const px = padL + (times[f] / T) * plotW;
+      const py = padT + plotH - ((valAt(f,i)-lower) / yTop) * plotH;
+      if (f === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 坐标轴边框
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 1.1;
+  ctx.strokeRect(padL, padT, plotW, plotH);
+
+  // 轴标题
+  ctx.fillStyle = '#334155';
+  ctx.font = '600 12.5px -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('时间 t', padL + plotW / 2, H - 14);
+
+  ctx.save();
+  ctx.translate(16, padT + plotH / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText(delta?'丰度变化 Δxᵢ(t)':'物种丰度 xᵢ(t)', 0, 0);
+  ctx.restore();
+
+  // 右侧色条 (物种 1 -> 50)
+  const cbX = padL + plotW + 16;
+  const cbW = 12;
+  for (let py = 0; py < plotH; py++) {
+    const frac = 1 - py / plotH;
+    ctx.fillStyle = turboColor(frac);
+    ctx.fillRect(cbX, padT + py, cbW, 1.5);
+  }
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 0.8;
+  ctx.strokeRect(cbX, padT, cbW, plotH);
+
+  ctx.fillStyle = '#475569';
+  ctx.font = '11px -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('50', cbX + cbW + 5, padT + 4);
+  ctx.fillText('25', cbX + cbW + 5, padT + plotH / 2);
+  ctx.fillText('1',  cbX + cbW + 5, padT + plotH - 4);
+}
+
+// ==========================================================
+// 5. 交互绑定与自动扫描
+// ==========================================================
+
+const el=id=>document.getElementById(id);
+const src='const S=50;'+simulate.toString()+';onmessage=e=>{try{postMessage(simulate(e.data))}catch(err){postMessage({error:err.message})}}';
+const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
+for(let i=0;i<S;i++)el('species').add(new Option('物种 '+(i+1),i));
+let worker,last,timer,playing=false;
+const ranges=[...document.querySelectorAll('input[type=range]')];
+function redraw(){
+ if(!last)return;
+ const {res,params}=last;
+ drawChart(res,params);
+ const i=+el('species').value;
+ const j=i<0?(params.p<.55?34:4):i;
+ el('value').textContent='物种 '+(j+1)+'　'+res.traj[j].toFixed(5)+' → '+res.traj[(res.nUsed-1)*S+j].toFixed(5);
+}
+function nudge(dir){stopPlay();el('pSlider').value=+el('pSlider').value+dir*.00001;update()}
+function pick(i){el('species').value=i;redraw()}
+function saveEnd(){if(!last)return;stopPlay();saved=last.res.traj.slice(-S);el('init').lastElementChild.disabled=false;el('init').value='saved';update()}
+el('delta').onchange=redraw;
+function stopPlay(){playing=false;clearTimeout(timer);el('playBtn').textContent='▶ 自动扫描 p'}
+function update(){
+ clearTimeout(timer);
+ if(worker)worker.terminate();
+ const params=getParams();
+ el('pDisplay').value=params.p.toFixed(6);
+ for(const o of ranges)if(o.id!='pSlider')el(o.id.replace('Slider','Val')).textContent=o.value;
+ const base=ranges.every(o=>['pSlider','tSlider'].includes(o.id)||+o.value===+o.defaultValue);
+ el('info').textContent=base?'参考分支　Hopf 点 0.49524025　｜　鞍结点 0.59203732。观察 Hopf 前后可放大物种 35，观察鞍结前后可放大物种 5。接近临界点时请延长 T。':'模型参数已修改，默认临界点不再适用。';
+ last=null;el('simCanvas').style.opacity=.25;el('perfInfo').textContent='正在积分…';for(const id of ['regimeBadge','survAll','survPred','maxAmp','value'])el(id).textContent='—';
+ const w=worker=new Worker(url);
+ w.onerror=()=>{stopPlay();el('perfInfo').textContent='计算失败，请使用 Chrome 或 Edge 打开'};
+ w.onmessage=({data:res})=>{
+  if(worker!==w)return;w.terminate();worker=null;
+  if(res.error){stopPlay();el('perfInfo').textContent=res.error;return}
+  last={res,params};el('simCanvas').style.opacity=1;redraw();
+  el('survAll').textContent=res.survAll+' / 50';el('survPred').textContent=res.total.toFixed(3);
+  el('maxAmp').textContent=res.maxAmp.toFixed(4);
+  el('perfInfo').textContent='RK4 · '+res.elapsed+' ms';
+  el('regimeBadge').innerHTML=res.maxAmp>.001?'<span class="badge badge-osc">仍有变化</span>':'<span class="badge badge-steady">接近平稳</span>';
+  if(playing){if(params.p>=1)stopPlay();else timer=setTimeout(()=>{el('pSlider').value=Math.min(1,params.p+.01);update()},110)}
+ };
+ w.postMessage(params);
+}
+function demo(i){
+ stopPlay();for(const o of ranges)o.value=o.defaultValue;
+ el('pSlider').value=[.494,.496,.59190,.59214][i];
+ el('tSlider').value=[1400,1400,1400,1400][i];
+ el('init').value=i>=2?'fold':'hopf';el('species').value='-1';el('delta').checked=false;update();
+}
+function resetParams(){demo(0)}
+function togglePlay(){
+ if(playing)return stopPlay();
+ if(+el('pSlider').value>=1)el('pSlider').value=0;
+ playing=true;el('playBtn').textContent='Ⅱ 暂停扫描';update()
+}
+el('pDisplay').onchange=()=>{stopPlay();el('pSlider').value=Math.max(0,Math.min(1,+el('pDisplay').value));update()};
+for(const o of [...ranges,el('init')])o.oninput=()=>{stopPlay();update()};
+el('species').onchange=redraw;
+window.addEventListener('resize',redraw);
+demo(0);
+</script></body></html>

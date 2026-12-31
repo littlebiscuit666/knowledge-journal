@@ -32,6 +32,28 @@ const ALL_SIMS: Sim[] = [
     preview:
       'radial-gradient(ellipse at center, transparent 58%, rgba(220,38,38,0.85) 60%, rgba(220,38,38,0.85) 63%, transparent 66%) 50% 52% / 82% 92% no-repeat, radial-gradient(circle at 50% 50%, rgba(253,224,71,0.95) 0 6px, transparent 7px) 68% 28% / 100% 100% no-repeat, radial-gradient(circle at 50% 50%, rgba(124,58,237,0.9) 0 5px, transparent 6px) 58% 70% / 100% 100% no-repeat, linear-gradient(115deg, #0b1220 0%, #1e3a5f 100%)',
   },
+  {
+    slug: 'predation-allee-uniform-s',
+    title: '50物种捕食网络·统一自限模型',
+    description:
+      '最终研究模型的交互式模拟器：50 物种生态位捕食网络 + 迁入 B + 强 Allee 效应 + 统一自限 s=0.06。拖动主参数 p 实时 RK4 重积分（Web Worker 本地计算），四个预设演示同一条平衡分支上的两个临界转变——超临界 Hopf p≈0.270958（振荡→稳定）与鞍结 p≈0.934397（物种 23 丰度折叠）。支持 p 自动扫描、50 色 Turbo 曲线、逐物种放大。',
+    date: '2026-12-31',
+    tags: ['捕食网络', 'Hopf分岔', '鞍结分岔', 'Allee效应'],
+    source: '捕食网络论文 · 最终研究模型',
+    preview:
+      'repeating-linear-gradient(92deg, transparent 0 18px, rgba(217,119,6,0.75) 18px 21px, transparent 21px 39px) 0 58% / 100% 42% no-repeat, repeating-linear-gradient(92deg, transparent 0 26px, rgba(5,150,105,0.55) 26px 28px, transparent 28px 52px) 0 66% / 100% 30% no-repeat, radial-gradient(circle at 76% 30%, rgba(37,99,235,0.85) 0 6px, transparent 7px) 0 0 / 100% 100% no-repeat, linear-gradient(120deg, #0b1220 0%, #173a2b 100%)',
+  },
+  {
+    slug: 'predation-shared-flux',
+    title: '50物种捕食网络·共享捕食通量',
+    description:
+      '机制更完整的原始模型模拟器：被捕食压力按猎物饱和 1+h·x_j、捕食增益按捕食者饱和 1+h·x_i，同一份捕食通量被两类群共享。数值延拓发现 4 个分岔点分布在两条平衡分支上（Hopf 0.270712/0.495240，鞍结 0.468103/0.592037）；预设标注第二条分支，第一条分支可手动输入 p 验证。',
+    date: '2026-12-31',
+    tags: ['捕食网络', '双分支', 'Hopf分岔', '鞍结分岔'],
+    source: '捕食网络论文 · 原始机制模型',
+    preview:
+      'repeating-linear-gradient(88deg, transparent 0 15px, rgba(37,99,235,0.7) 15px 17px, transparent 17px 33px) 0 55% / 100% 40% no-repeat, repeating-linear-gradient(88deg, transparent 0 22px, rgba(217,119,6,0.5) 22px 24px, transparent 24px 46px) 0 67% / 100% 26% no-repeat, radial-gradient(circle at 62% 26%, rgba(5,150,105,0.8) 0 5px, transparent 6px) 0 0 / 100% 100% no-repeat, linear-gradient(115deg, #0b1220 0%, #1e3a5f 100%)',
+  },
 ];
 
 export const SIMS: Sim[] = ALL_SIMS.sort((a, b) => b.date.localeCompare(a.date));

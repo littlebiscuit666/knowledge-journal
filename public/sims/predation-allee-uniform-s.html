@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>50 物种捕食网络交互式模拟 — 调节参数 p</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --text: #18202c;
+    --muted: #5f6c7b;
+    --border: #e2e6ed;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --osc: #d97706;
+    --steady: #059669;
+    --decay: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 20px;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  .container {
+    max-width: 1280px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  header {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 650;
+  }
+  .formula {
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 15px;
+    color: #2c3e50;
+    background: #f8fafc;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .main-grid {
+    display: grid;
+    grid-template-columns: 310px 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 960px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+  }
+  .p-hero {
+    background: var(--accent-soft);
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 16px;
+  }
+  .p-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+  }
+  .p-header label {
+    font-weight: 650;
+    font-size: 15px;
+    color: #1e3a8a;
+  }
+  .p-val {
+    font-size: 24px;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+  }
+  input[type="range"] {
+    width: 100%;
+    cursor: pointer;
+    accent-color: var(--accent);
+  }
+  .presets {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    border-radius: 7px;
+    padding: 6px 8px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn:hover { background: #f1f5f9; border-color: #cbd5e1; }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .btn-primary:hover { background: #1d4ed8; }
+  .play-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .play-row .btn { flex: 1; padding: 7px 10px; font-size: 12.5px; }
+
+  .section-title {
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin: 14px 0 10px;
+  }
+  .ctrl {
+    margin-bottom: 11px;
+  }
+  .ctrl-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 3px;
+  }
+  .ctrl-top span:last-child {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: #334155;
+  }
+
+  .chart-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+  @media (max-width: 680px) {
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+  }
+  .metric {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+  }
+  .metric .k {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-bottom: 3px;
+  }
+  .metric .v {
+    font-size: 16px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 650;
+  }
+  .badge-osc { background: #fef3c7; color: #b45309; }
+  .badge-steady { background: #d1fae5; color: #047857; }
+  .badge-decay { background: #fee2e2; color: #b91c1c; }
+
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+    height: 490px;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    border-radius: 8px;
+  }
+  .hint {
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+ 
+.grid2,.presets{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.main-grid{grid-template-columns:324px minmax(0,1fr)}
+.chart-card{position:sticky;top:10px;min-width:0}
+.p-val{width:115px;font-size:18px;background:white;border:1px solid #bfdbfe;border-radius:6px;padding:5px}
+select,summary{font:inherit;color:#334155;cursor:pointer}
+select{padding:6px;background:white;border:1px solid var(--border);border-radius:6px}
+summary{font-size:13px;font-weight:bold;margin:6px 0 14px}
+.note{font-size:12px;line-height:1.7;color:#475569}
+.bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:13px}
+#value{color:var(--accent);font-weight:bold}
+#info{background:#eff6ff;border-radius:8px;padding:10px 13px}
+.canvas-wrap{height:clamp(300px,49vh,560px)}
+.ctrl{margin-bottom:8px}.ctrl-top{margin:0}
+.grid2 .btn{padding:7px 2px}
+@media(max-width:960px){.main-grid{grid-template-columns:minmax(0,1fr)}.chart-card{position:static}.panel{padding:10px}body{padding:8px}.chart-card{padding:9px}}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>50 物种捕食网络 · 统一自限 s + Allee 效应</h1>
+    <div class="formula">
+      dx<sub>i</sub>/dt = <strong style="color:#1d4ed8">B + r xᵢ (1 − xᵢ/K)(xᵢ/C − 1)</strong> + x<sub>i</sub> [ &minus;m<sub>i</sub> &minus; s x<sub>i</sub> + (1 &minus; p) &sum;<sub>j</sub> W<sub>ij</sub> &middot; x<sub>j</sub> / (1 + h x<sub>j</sub>) ]
+    </div>
+  </header>
+
+  <div class="main-grid">
+    <!-- 左侧控制面板 -->
+    <div class="panel">
+      <div class="p-hero">
+        <div class="p-header">
+          <label for="pSlider">主参数 p（交互衰减）</label>
+          <input type="number" id="pDisplay" class="p-val" min="0" max="1" step="0.000001" value="0" aria-label="输入 p">
+        </div>
+        <input id="pSlider" type="range" min="0" max="1" step="0.000001" value="0">
+        <div class="note">默认参数对照 · 点击恢复模型参数与对应初值</div>
+        <div class="presets">
+         <button class="btn" onclick="demo(0)">振荡 · 0.00</button><button class="btn" onclick="demo(1)">趋稳 · 0.35</button>
+         <button class="btn" onclick="demo(2)">折叠前 · 0.9343</button><button class="btn" onclick="demo(3)">折叠后 · 0.9345</button>
+        </div>
+        <div class="play-row">
+          <button class="btn btn-primary" id="playBtn" onclick="togglePlay()">▶ 自动扫描 p (0→1)</button>
+          <button class="btn" onclick="resetParams()">重置默认</button>
+        </div>
+      </div>
+
+            <div class="ctrl">
+        <div class="ctrl-top"><span>模拟时长 T</span><span id="tVal">120</span></div>
+        <input id="tSlider" type="range" min="40" max="4000" step="20" value="120" />
+      </div>
+<div class="section-title">所有物种共用 · 迁入与 Allee 效应</div><div class="ctrl"><div class="ctrl-top"><span>迁入量 B</span><span id="BVal"></span></div><input type="range" id="BSlider" min="0" max="0.01" step="0.0001" value="0.001"></div><div class="ctrl"><div class="ctrl-top"><span>Allee 项强度 r</span><span id="rVal"></span></div><input type="range" id="rSlider" min="0" max="0.2" step="0.001" value="0.05"></div><div class="ctrl"><div class="ctrl-top"><span>增长上限参数 K</span><span id="KVal"></span></div><input type="range" id="KSlider" min="1.1" max="5" step="0.05" value="2"></div><div class="ctrl"><div class="ctrl-top"><span>Allee 阈值参数 C</span><span id="CVal"></span></div><input type="range" id="CSlider" min="0.1" max="1" step="0.01" value="0.5"></div><details open><summary>原捕食网络参数（含统一自限 s）</summary>
+
+      <div class="ctrl">
+        <div class="ctrl-top"><span>饱和系数 h</span><span id="hVal">0.40</span></div>
+        <input id="hSlider" type="range" min="0" max="1.5" step="0.05" value="0.40" />
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-top"><span>生态位宽度 &sigma;</span><span id="sigmaVal">6.0</span></div>
+        <input id="sigmaSlider" type="range" min="2" max="15" step="0.5" value="6.0" />
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-top"><span>捕食强度 &alpha;</span><span id="alphaVal">0.75</span></div>
+        <input id="alphaSlider" type="range" min="0.2" max="1.5" step="0.05" value="0.75" />
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-top"><span>转化效率 &varepsilon;</span><span id="epsVal">1.15</span></div>
+        <input id="epsSlider" type="range" min="0.5" max="1.5" step="0.05" value="1.15" />
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-top"><span>统一自限 s（全部 50 物种）</span><span id="spredVal">0.06</span></div>
+        <input id="spredSlider" type="range" min="0.01" max="0.50" step="0.002" value="0.06" />
+      </div>
+      </details>
+    </div>
+
+    <!-- 右侧主图表 -->
+    <div class="chart-card">
+      <div class="metrics">
+        <div class="metric">
+          <div class="k">末段表现</div>
+          <div class="v" id="regimeBadge"><span class="badge badge-osc">持续波动</span></div>
+        </div>
+        <div class="metric">
+          <div class="k">丰度 > 0.01</div>
+          <div class="v" id="survAll">50 / 50</div>
+        </div>
+        <div class="metric">
+          <div class="k">捕食者 > 0.01</div>
+          <div class="v" id="survPred">37 / 37</div>
+        </div>
+        <div class="metric">
+          <div class="k">末段最大峰峰值</div>
+          <div class="v" id="maxAmp">0.000</div>
+        </div>
+      </div>
+
+      <div class="bar"><label>曲线 <select id="species"><option value="-1">全部 50 个物种</option></select></label><label>初值 <select id="init"><option value="base">原始随机初值</option><option value="fold">默认鞍结点平衡态</option></select></label><span id="value"></span></div>
+<div class="canvas-wrap">
+        <canvas id="simCanvas"></canvas>
+      </div>
+
+      <div class="hint">
+        <span>颜色对应物种编号 1–50 · 末段取最后 28%</span>
+        <span id="perfInfo"></span></div>
+<div class="note" id="info"></div>
+<div class="note">蓝色项借鉴 Gao 等人的迁入与 Allee 效应。网络仍为捕食关系，编号大的物种捕食编号小的物种，双方作用符号相反。每次调参都从所选初值重新积分。末段波动仅作观察，不能单独判定分岔。</div><div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==========================================================
+// 1. 确定性伪随机数 (Mulberry32 + Box-Muller)，保证复现性
+// ==========================================================
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function() {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function randn(rng) {
+  let u = 0, v = 0;
+  while (u === 0) u = rng();
+  while (v === 0) v = rng();
+  return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+}
+
+// ==========================================================
+// 2. Turbo 近似配色 (与 matplotlib turbo 一致)
+// ==========================================================
+function turboColor(t) {
+  t = Math.max(0, Math.min(1, t));
+  const r = Math.max(0, Math.min(1, 0.1357 + t * (4.6153 + t * (-42.6603 + t * (132.1310 + t * (-152.9423 + t * 59.2863))))));
+  const g = Math.max(0, Math.min(1, 0.0914 + t * (2.1941 + t * (4.8429 + t * (-14.1850 + t * (4.2772 + t * 2.8295))))));
+  const b = Math.max(0, Math.min(1, 0.1066 + t * (12.6419 + t * (-60.5820 + t * (110.3627 + t * (-89.9031 + t * 27.3482))))));
+  return `rgb(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)})`;
+}
+
+// ==========================================================
+// 3. 模型构造与四阶龙格-库塔 (RK4) 数值求解
+// ==========================================================
+const S = 50;
+const S_PREY = 2.0;
+const X_STAR = 1.0;
+const M_NOISE = 0.06;
+
+// 固定随机扰动和初始条件，避免拖动参数时随机跳变
+const baseRng = mulberry32(42);
+const noiseVec = new Float64Array(S);
+const x0Vec = new Float64Array(S);
+for (let i = 0; i < S; i++) {
+  noiseVec[i] = randn(baseRng);
+  x0Vec[i] = 0.6 + 0.8 * baseRng();
+}
+
+const lineColors = Array.from({ length: S }, (_, i) => turboColor(i / (S - 1)));
+
+function getParams() {
+  return {
+    B:+el("BSlider").value,r:+el("rSlider").value,K:+el("KSlider").value,C:+el("CSlider").value,fold:el("init").value==="fold",
+    p: parseFloat(document.getElementById('pSlider').value),
+    h: parseFloat(document.getElementById('hSlider').value),
+    sigma: parseFloat(document.getElementById('sigmaSlider').value),
+    alpha: parseFloat(document.getElementById('alphaSlider').value),
+    eps: parseFloat(document.getElementById('epsSlider').value),
+    sPred: parseFloat(document.getElementById('spredSlider').value),
+    T: parseFloat(document.getElementById('tSlider').value),
+  };
+}
+
+function buildSystem(params) {
+  const { sigma, alpha, eps, h, sPred } = params;
+  const W = new Float64Array(S * S);
+  const inv4sig2 = 1.0 / (4.0 * sigma * sigma);
+  for (let i = 0; i < S; i++) {
+    for (let j = 0; j < S; j++) {
+      if (i === j) continue;
+      const d = i - j;
+      const k = Math.exp(-d * d * inv4sig2);
+      W[i * S + j] = (d < 0) ? (-alpha * k) : (eps * alpha * k);
+    }
+  }
+  const gStar = X_STAR / (1.0 + h * X_STAR);
+  const sVec = new Float64Array(S);
+  const mVec = new Float64Array(S);
+  let predCount = 0;
+  for (let i = 0; i < S; i++) {
+    let netW = 0.0;
+    const row = i * S;
+    for (let j = 0; j < S; j++) netW += W[row + j] * gStar;
+    sVec[i] = sPred;
+    mVec[i] = netW - sVec[i] * X_STAR + M_NOISE * noiseVec[i];
+    if (mVec[i] > 0) predCount++;
+  }
+  return { W, sVec, mVec, predCount };
+}
+
+function simulate(params) {
+  const t0 = performance.now();
+  const { p, h, T } = params;
+  const { W, sVec, mVec, predCount } = buildSystem(params);
+  const oneMinusP = 1.0 - p;
+
+  const {B,r,K,C}=params; const dt = params.h<.2 || params.alpha>1 ? .02 : .04;
+  const totalSteps = Math.round(T / dt);
+  const stride = Math.max(1, Math.ceil(totalSteps / 12000));
+  const nFrames = Math.ceil(totalSteps / stride) + 1;
+
+  const times = new Float64Array(nFrames);
+  const traj = new Float64Array(nFrames * S);
+
+  const x = new Float64Array(params.fold?foldState:x0Vec);
+  const k1 = new Float64Array(S);
+  const k2 = new Float64Array(S);
+  const k3 = new Float64Array(S);
+  const k4 = new Float64Array(S);
+  const tmp = new Float64Array(S);
+  const sat = new Float64Array(S);
+
+  function deriv(state, out) {
+    for (let j = 0; j < S; j++) {
+      const v = state[j] > 0 ? state[j] : 0;
+      sat[j] = v / (1.0 + h * v);
+    }
+    for (let i = 0; i < S; i++) {
+      const xi = state[i] > 0 ? state[i] : 0;
+      if (xi === 0) { out[i] = B; continue; }
+      let sum = 0.0;
+      const row = i * S;
+      for (let j = 0; j < S; j++) sum += W[row + j] * sat[j];
+      out[i] = B + xi * (r*(1-xi/K)*(xi/C-1) -mVec[i] - sVec[i] * xi + oneMinusP * sum);
+    }
+  }
+
+  let frame = 0;
+  times[0] = 0;
+  traj.set(x, 0);
+
+  for (let step = 1; step <= totalSteps; step++) {
+    deriv(x, k1);
+    for (let i = 0; i < S; i++) tmp[i] = Math.max(0, x[i] + 0.5 * dt * k1[i]);
+    deriv(tmp, k2);
+    for (let i = 0; i < S; i++) tmp[i] = Math.max(0, x[i] + 0.5 * dt * k2[i]);
+    deriv(tmp, k3);
+    for (let i = 0; i < S; i++) tmp[i] = Math.max(0, x[i] + dt * k3[i]);
+    deriv(tmp, k4);
+    for (let i = 0; i < S; i++) {
+      const next = x[i] + (dt / 6.0) * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]);
+      if (!(next>=0 && next<500)) throw Error('数值超出范围，请减小参数变化'); x[i]=next;
+    }
+    if ((step % stride === 0 || step===totalSteps) && frame + 1 < nFrames) {
+      frame++;
+      times[frame] = step * dt;
+      traj.set(x, frame * S);
+    }
+  }
+
+  // 统计末段振幅与存活物种
+  const tailStart = Math.floor(frame * 0.72);
+  let maxAmp = 0.0;
+  let yMax = 0.5;
+  for (let f = 0; f <= frame; f++) {
+    const base = f * S;
+    for (let i = 0; i < S; i++) {
+      if (traj[base + i] > yMax) yMax = traj[base + i];
+    }
+  }
+  for (let i = 0; i < S; i++) {
+    let mn = Infinity, mx = -Infinity;
+    for (let f = tailStart; f <= frame; f++) {
+      const v = traj[f * S + i];
+      if (v < mn) mn = v;
+      if (v > mx) mx = v;
+    }
+    if (mx - mn > maxAmp) maxAmp = mx - mn;
+  }
+
+  let survAll = 0, survPred = 0;
+  const lastBase = frame * S;
+  for (let i = 0; i < S; i++) {
+    if (traj[lastBase + i] > 1e-2) {
+      survAll++;
+      if (mVec[i] > 0) survPred++;
+    }
+  }
+
+  const elapsed = (performance.now() - t0).toFixed(1);
+  return { times, traj, nUsed: frame + 1, yMax, maxAmp, survAll, survPred, predCount, elapsed };
+}
+
+// ==========================================================
+// 4. 高清 Canvas 绘图
+// ==========================================================
+function drawChart(res, params) {
+  const canvas = document.getElementById('simCanvas');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(rect.height * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const W = rect.width;
+  const H = rect.height;
+  const padL = 56, padR = 68, padT = 20, padB = 42;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+
+  const pick=+el('species').value;
+  let top=pick<0?res.yMax:0;
+  if(pick>=0) for(let i=0;i<res.nUsed;i++)top=Math.max(top,res.traj[i*S+pick]);
+  const yTop=Math.max(.001,top)*1.06;
+  const T = params.T;
+
+  // 网格线
+  ctx.strokeStyle = '#e8edf3';
+  ctx.lineWidth = 1;
+  ctx.font = '11.5px -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.fillStyle = '#64748b';
+
+  const nYTicks = 5;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let k = 0; k <= nYTicks; k++) {
+    const val = (yTop * k) / nYTicks;
+    const y = padT + plotH - (val / yTop) * plotH;
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(padL + plotW, y);
+    ctx.stroke();
+    ctx.fillText(val.toFixed(val >= 10 ? 1 : 2), padL - 8, y);
+  }
+
+  const nXTicks = W<480?3:6;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  for (let k = 0; k <= nXTicks; k++) {
+    const tVal = (T * k) / nXTicks;
+    const x = padL + (tVal / T) * plotW;
+    ctx.beginPath();
+    ctx.moveTo(x, padT);
+    ctx.lineTo(x, padT + plotH);
+    ctx.stroke();
+    ctx.fillText(Math.round(tVal), x, padT + plotH + 7);
+  }
+
+  // 绘制 50 条物种曲线
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(padL, padT, plotW, plotH);
+  ctx.clip();
+
+  ctx.lineWidth = 1.15;
+  ctx.globalAlpha = 0.82;
+  const { times, traj, nUsed } = res;
+  for (let i = 0; i < S; i++) {
+    if(pick>=0 && i!==pick)continue; ctx.lineWidth=pick<0?1.1:2; ctx.strokeStyle = lineColors[i];
+    ctx.beginPath();
+    for (let f = 0; f < nUsed; f++) {
+      const px = padL + (times[f] / T) * plotW;
+      const py = padT + plotH - (traj[f * S + i] / yTop) * plotH;
+      if (f === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 坐标轴边框
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 1.1;
+  ctx.strokeRect(padL, padT, plotW, plotH);
+
+  // 轴标题
+  ctx.fillStyle = '#334155';
+  ctx.font = '600 12.5px -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('时间 t', padL + plotW / 2, H - 14);
+
+  ctx.save();
+  ctx.translate(16, padT + plotH / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText('物种丰度 x_i(t)', 0, 0);
+  ctx.restore();
+
+  // 右侧色条 (物种 1 -> 50)
+  const cbX = padL + plotW + 16;
+  const cbW = 12;
+  for (let py = 0; py < plotH; py++) {
+    const frac = 1 - py / plotH;
+    ctx.fillStyle = turboColor(frac);
+    ctx.fillRect(cbX, padT + py, cbW, 1.5);
+  }
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 0.8;
+  ctx.strokeRect(cbX, padT, cbW, plotH);
+
+  ctx.fillStyle = '#475569';
+  ctx.font = '11px -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('50', cbX + cbW + 5, padT + 4);
+  ctx.fillText('25', cbX + cbW + 5, padT + plotH / 2);
+  ctx.fillText('1',  cbX + cbW + 5, padT + plotH - 4);
+}
+
+// ==========================================================
+// 5. 交互绑定与自动扫描
+// ==========================================================
+
+const el=id=>document.getElementById(id);
+const foldState=[10.290379216644594, 9.693701665417056, 9.2732636490109, 8.653746033338852, 8.127700190472037, 7.595515062580459, 7.312158122021493, 6.6799602377721286, 5.774179224365939, 5.523353771049136, 4.805845787418367, 4.535121867004663, 3.5978036938146514, 3.645214278082826, 3.4310507846157434, 3.141773718118829, 2.879953237582578, 2.6970196621410953, 2.337061434433051, 1.8175956444337373, 0.013659037845664959, 1.7694429814317103, 0.40449798556494143, 0.010016509974918594, 0.004016713606404929, 0.003315723950689238, 0.003109401511236545, 0.0022591330622883906, 0.0021821908339164993, 0.0014793717899860349, 0.0015887249717312262, 0.0013415730474090218, 0.0010956158215924534, 0.0009887920635861464, 0.0009087498824678617, 0.0008095413763928845, 0.0007597349676104347, 0.0006728405498300821, 0.0005583204798632997, 0.0004793240943303057, 0.00044117075361216866, 0.000382069577816261, 0.0003473851223563309, 0.0003046907142142083, 0.0002682993247599153, 0.00023679172477129984, 0.0002110669285949969, 0.0001970808990153799, 0.00017776755699313684, 0.00016152856127501586];
+const src='const S=50,S_PREY=2,X_STAR=1,M_NOISE=.06;const noiseVec='+JSON.stringify([...noiseVec])+',x0Vec='+JSON.stringify([...x0Vec])+',foldState='+JSON.stringify(foldState)+';'+buildSystem.toString()+simulate.toString()+';onmessage=e=>{try{postMessage(simulate(e.data))}catch(err){postMessage({error:err.message})}}';
+const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
+for(let i=0;i<S;i++)el('species').add(new Option('物种 '+(i+1),i));
+let worker,last,timer,playing=false;
+const ranges=[...document.querySelectorAll('input[type=range]')];
+function redraw(){
+ if(!last)return;
+ const {res,params}=last;
+ drawChart(res,params);
+ const i=+el('species').value;
+ el('value').textContent='物种 '+(i<0?23:i+1)+' 末值 '+res.traj[(res.nUsed-1)*S+(i<0?22:i)].toFixed(5);
+}
+function stopPlay(){playing=false;clearTimeout(timer);el('playBtn').textContent='▶ 自动扫描 p'}
+function update(){
+ clearTimeout(timer);
+ if(worker)worker.terminate();
+ const params=getParams();
+ el('pDisplay').value=params.p.toFixed(6);
+ for(const o of ranges)if(o.id!='pSlider')el(o.id.replace('Slider','Val')).textContent=o.value;
+ const base=ranges.every(o=>['pSlider','tSlider'].includes(o.id)||+o.value===+o.defaultValue);
+ el('info').textContent=(base?'统一自限模型 (s=0.06) · Hopf 点 p ≈ 0.270958，鞍结点 p ≈ 0.934397。':'模型参数已修改，默认临界点不再适用。')+(params.fold?' 当前从默认鞍结点平衡态出发，观察物种 23 的局部变化。':' 点击「折叠前 / 后」对比物种 23。临界点附近收敛很慢，可延长 T。');
+ last=null;el('simCanvas').style.opacity=.25;el('perfInfo').textContent='正在积分…';for(const id of ['regimeBadge','survAll','survPred','maxAmp','value'])el(id).textContent='—';
+ const w=worker=new Worker(url);
+ w.onerror=()=>{stopPlay();el('perfInfo').textContent='计算失败，请使用 Chrome 或 Edge 打开'};
+ w.onmessage=({data:res})=>{
+  if(worker!==w)return;w.terminate();worker=null;
+  if(res.error){stopPlay();el('perfInfo').textContent=res.error;return}
+  last={res,params};el('simCanvas').style.opacity=1;redraw();
+  el('survAll').textContent=res.survAll+' / 50';el('survPred').textContent=res.survPred+' / '+res.predCount;
+  el('maxAmp').textContent=res.maxAmp.toFixed(4);
+  el('perfInfo').textContent='RK4 · '+res.elapsed+' ms';
+  el('regimeBadge').innerHTML=res.maxAmp>.001?'<span class="badge badge-osc">仍有变化</span>':'<span class="badge badge-steady">接近平稳</span>';
+  if(playing){if(params.p>=1)stopPlay();else timer=setTimeout(()=>{el('pSlider').value=Math.min(1,params.p+.01);update()},110)}
+ };
+ w.postMessage(params);
+}
+function demo(i){
+ stopPlay();for(const o of ranges)o.value=o.defaultValue;
+ el('pSlider').value=[0,.35,.9343,.9345][i];
+ el('tSlider').value=[120,600,2000,2000][i];
+ el('init').value=i>=2?'fold':'base';el('species').value=i>=2?'22':'-1';update();
+}
+function resetParams(){demo(0)}
+function togglePlay(){
+ if(playing)return stopPlay();
+ if(+el('pSlider').value>=1)el('pSlider').value=0;
+ playing=true;el('playBtn').textContent='Ⅱ 暂停扫描';update()
+}
+el('pDisplay').onchange=()=>{stopPlay();el('pSlider').value=Math.max(0,Math.min(1,+el('pDisplay').value));update()};
+for(const o of [...ranges,el('init')])o.oninput=()=>{stopPlay();update()};
+el('species').onchange=redraw;
+window.addEventListener('resize',redraw);
+update();
+</script></body></html>
