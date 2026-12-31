@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>生态位竞争 · 双初值实验</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1240px;padding:26px 3%;background:#f4f6f8;color:#19334a;font:15px/1.6 "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,p{margin:0}h1{font-size:26px}h2{font-size:17px}small,p{font-size:13px;color:#586d81}
+header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}nav{justify-content:flex-start;margin:19px 0 12px}
+article,details{border-radius:14px;border:1px solid #dce4ea;background:white;padding:16px 20px;margin-bottom:13px}
+button,select,input{font:inherit;color:inherit;border:1px solid #d1dbe3;border-radius:8px;background:white;padding:7px 11px;cursor:pointer;accent-color:#174866}
+button:hover,button.active{background:#193e56;color:white;border-color:#193e56}
+input[type=range]{flex:1;min-width:120px;padding:0}input[type=number]{width:90px}label{display:flex;align-items:center;gap:7px}
+#hint{margin-top:12px;padding:10px 13px;background:#edf4f8;border-radius:7px;color:#214b64;font-size:14px}
+.a,.b{font-weight:600}.a{color:#007d78}.b{color:#bc511b}#summary{display:flex;gap:8px 24px;flex-wrap:wrap;font-size:14px;margin:12px 0}
+canvas{display:block;width:100%;height:260px}#bars{height:192px;cursor:pointer}
+details{font-size:14px;line-height:1.9}summary{font-weight:bold;cursor:pointer}code{white-space:normal}#pointer{min-height:22px}
+@media(max-width:660px){body{padding:14px}article,details{padding:12px}button,select{font-size:13px}h1{font-size:21px}#slider{min-width:38%}nav{gap:5px}canvas{height:228px}}
+</style>
+<header><div><h1>生态位竞争 · 双初值实验</h1><p>50 个物种　/　Allee 项与饱和竞争　/　两组轨迹共用同一套参数</p></div><button id="save">导出双组 CSV ↓</button></header>
+<nav id="modes"><button>随机初值 · 重置 p = 0.8</button><button>不同区域 · 重置 p = 0</button><button>同一区域 · 重置 p = 0</button></nav>
+<article><div class="row"><label>竞争衰减 p<input id="num" type="number" min="0" max="1" step=".001"></label><input id="slider" type="range" min="0" max="1" step=".001"><label>时长 T<select id="time"><option>10</option><option>50</option><option>300</option><option selected>1000</option><option>2000</option></select></label><button id="new">换一组初值</button></div>
+<div id="hint"></div></article>
+<article><div class="row"><h2>丰度随时间的变化</h2><div class="row"><select id="pick"><option value="0">全部 50 个物种</option></select><select id="axis"><option>展开早期时间</option><option>线性时间轴</option></select></div></div>
+<div id="summary"></div><canvas id="line"></canvas><p id="pointer"></p></article>
+<article><div class="row"><h2>50 个物种的丰度对比</h2><div class="row"><b class="a">■ A</b><b class="b">■ B</b><select id="when"><option>末态</option><option>初值</option></select></div></div>
+<canvas id="bars"></canvas><p id="detail"></p></article>
+<details><summary>为什么两组初值可能同归，也可能分开？</summary>
+每个区域指定 4 个高丰度物种，其余为低丰度物种。区域 Ⅰ 为 {1,17,34,50}，区域 Ⅱ 为 {1,18,35,50}。高丰度区间为 [3.2,5.1]，低丰度区间为 [0.0001,0.01]。在 0 ≤ p ≤ 0.1 时，两个区域各自封闭，轨迹不能穿出。区域内势函数在变换变量 y = x/(1+0.4x) 下严格凸，每个区域都有唯一的稳定平衡点。该结论不限制区域外的吸引子数量。随机初值实验的结论来自数值计算。
+</details>
+<details><summary>方程、参数与数值方法</summary>
+dxᵢ/dt = 0.001 + xᵢ [0.95 + 0.065 xᵢ − 0.05 xᵢ² − (1−p) Σⱼ Wᵢⱼ xⱼ/(1+0.4xⱼ)]。<br>
+Wᵢᵢ = 0，其余 Wᵢⱼ = 0.75 exp[−(i−j)²/144]。参数 rᵢ = 1，s = 0.06，B = 0.001，r = 0.05，K = 2，C = 0.5，h = 0.4，σ = 6。保留了 Allee 三次项，合并后的单种净增长不一定有强 Allee 阈值。<br>
+初始随机对照使用 NumPy default_rng 种子 0 与 1，均匀分布 [0.6,1.4)。换一组初值会在所选范围重新抽取。采用四阶 Runge–Kutta 积分，步长 0.05。末态差距取各物种绝对差的最大值，末态残差为两组所有 |dxᵢ/dt| 的最大值。有限时长轨迹仅用于数值观察。时间轴展开模式按 ln(1+t) 排列。
+</details>
+<script>
+const $=id=>document.getElementById(id),ix=Array.from({length:50},(_,i)=>i),v=()=>new Float64Array(50),W=ix.map(i=>Float64Array.from(ix,j=>i===j?0:.75*Math.exp(-((i-j)**2)/144))),first=[[1.1095693498571633, 0.8158293710110962, 0.6327788191489557, 0.6132221084228232, 1.2506161913602178, 1.3302044618221773, 1.085308620613744, 1.1835972487871986, 1.0348999931723382, 1.3480579390302145, 1.2526828432972257, 0.6021908001361185, 1.2859234212700554, 0.6268684602443715, 1.183724357143955, 0.7405244964820472, 1.2905431378799093, 1.0331689761992733, 0.8397695124299078, 0.9381497769581266, 0.6226557369163703, 0.6994266211996512, 1.1364995317549043, 1.1177516092594, 1.092308089185003, 0.9069420434095067, 1.3977679486313688, 1.3846682710209839, 1.1484335875845557, 1.1203674210142531, 1.150757384456752, 0.911137139183283, 0.708077204017929, 1.1771906721552652, 1.0202834579805806, 0.8481935004471645, 0.9886682870654312, 1.3115902674792002, 1.3472348127649996, 0.8862361573672561, 1.0572238645838086, 0.8574955128607537, 1.0754400241597573, 0.8703289804057066, 0.913295200422529, 1.3122194816038337, 0.7817260748267038, 1.0985497157488338, 0.6672122748659078, 1.266115318122718], [1.0094572997602054, 1.360370957060748, 0.715327690175707, 1.358919557709795, 0.8494651616083884, 0.9386611591780605, 1.2621620750563534, 0.9273593090953289, 1.0396749501384475, 0.6220472905944546, 1.2028104869398453, 1.0305146505754226, 0.8637853731992737, 1.2307429627427235, 0.8425558634333159, 0.9627983115845211, 0.7072333577977318, 0.9224903891577033, 0.7627641925409196, 0.8098506723534795, 1.2002917381040419, 0.8243270063888319, 0.988152779545308, 1.3845897598409909, 1.3693257549310294, 1.179831952618827, 1.0329814844379472, 0.8215129632362966, 0.7285216070201015, 1.3759403305729059, 1.012854868438303, 0.6926924899766163, 1.0987918044300002, 1.2213464914738383, 1.0904026408424323, 1.3338381638327221, 0.6316743013313623, 1.0228714106080172, 0.9674687063083229, 0.6498796633199004, 1.1130625353114998, 1.2821062707845252, 1.0743528144834271, 0.8080779581897786, 1.271905216825127, 1.0075967052172075, 1.0087111075732262, 1.2024241661617423, 0.7183376286279652, 1.2557013752954216]];
+const colors=['#007d78','#d46528'],groups=[[1,17,34,50],[1,18,35,50]];
+let mode=0,p=.8,T=300,sel=25,initial,rows,seed=131;
+function random(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
+function make(fresh){initial=!mode&&!fresh?first:[0,1].map(j=>ix.map(i=>!mode?.6+.8*random():groups[mode===1?j:0].includes(i+1)?3.2+1.9*random():.0001+.0099*random()))}
+function simulate(start){
+const x=Float64Array.from(start),z=v(),g=v(),a=v(),b=v(),c=v(),d=v(),n=T*20,skip=Math.max(1,Math.ceil(n/1700)),data=[[0,...x]];
+function f(k,h,o){for(let i=0;i<50;i++){let u=x[i]+h*k[i];z[i]=u;g[i]=u/(1+.4*u)}
+for(let i=0;i<50;i++){let sum=0,w=W[i],u=z[i];for(let j=0;j<50;j++)sum+=w[j]*g[j];o[i]=.001+u*(.95+.065*u-.05*u*u-(1-p)*sum)}}
+for(let l=1;l<=n;l++){f(d,0,a);f(a,.025,b);f(b,.025,c);f(c,.05,d);for(let i=0;i<50;i++)x[i]+=(a[i]+2*b[i]+2*c[i]+d[i])/120;
+if(l<200||l%skip===0||l===n)data.push([l/20,...x])}
+f(d,0,a);data.res=Math.max(...a.map(Math.abs));return data}
+function run(value){
+p=Math.max(0,Math.min(1,+value));$('slider').value=$('num').value=p;T=+$('time').value;
+rows=initial.map(simulate);
+let diff=Math.max(...ix.map(i=>Math.abs(rows[0].at(-1)[i+1]-rows[1].at(-1)[i+1]))),res=Math.max(...rows.map(r=>r.res));
+let msg=mode&&p<=.1?(mode===1?'理论保证两组收敛到不同平衡点。':'理论保证两组收敛到同一平衡点。'):res>1e-6?'末态仍在变化，可延长 T。':diff<1e-5?'两组末态在数值上接近。':'两组末态有差异，且残差很小。';
+$('hint').textContent=msg+'　末态最大差距 '+diff.toPrecision(4)+'　｜　最大残差 '+res.toExponential(2);
+[...$('modes').children].forEach((b,i)=>b.classList.toggle('active',mode===i));
+render()}
+function choose(j){mode=j;sel=mode?17:25;$('pick').value=sel;seed=131;make(false);run(mode?0:.8)}
+const fmt=x=>x.toFixed(5);
+function render(){
+$('summary').innerHTML=rows.map((a,j)=>'<span class="'+(j?'b':'a')+'">'+(j?'B 虚线':'A 实线')+'　'+(sel?'物种 '+sel+'　'+fmt(a[0][sel])+' → '+fmt(a.at(-1)[sel]):'末态总丰度 '+fmt(a.at(-1).slice(1).reduce((x,y)=>x+y)))+'</span>').join('');
+draw(false);draw(true)}
+function draw(bar){
+let el=$(bar?'bars':'line'),w=el.clientWidth,h=el.clientHeight,D=devicePixelRatio,ctx=el.getContext('2d');el.width=w*D;el.height=h*D;ctx.scale(D,D);
+let l=47,r=w-15,b=h-32,ids=sel&&!bar?[sel]:ix.map(i=>i+1),end=rows.map(a=>$('when').selectedIndex?a[0]:a.at(-1)),max=0;
+for(let a of (bar?[end]:rows))for(let row of a)for(let i of ids)max=Math.max(max,row[i]);
+max*=1.06;let Y=z=>b-(b-10)*z/max,linear=$('axis').selectedIndex,X=t=>l+(r-l)*(linear?t/T:Math.log1p(t)/Math.log1p(T));
+ctx.font='12px Arial';ctx.textAlign='right';
+for(let j=0;j<=4;j++){let z=max*j/4;ctx.fillStyle='#e2e9ee';ctx.fillRect(l,Y(z),r-l,1);ctx.fillStyle='#49677b';ctx.fillText(+z.toPrecision(3),l-6,Y(z)+4)}
+ctx.textAlign='center';
+if(bar){
+let dx=(r-l)/50;
+if(sel){ctx.fillStyle='#e0eaf1';ctx.fillRect(l+(sel-1)*dx,0,dx,b)}
+for(let i of ids){let u=l+(i-1)*dx;for(let j of [0,1]){ctx.fillStyle=colors[j];let y=Y(end[j][i]);ctx.fillRect(u+dx*(.05+j*.45),y,dx*.42,b-y)}
+if(i===1||i%(w<500?10:5)===0){ctx.fillStyle='#49677b';ctx.fillText(i,u+dx/2,b+17)}}
+function info(i){$('detail').textContent='点击柱子查看单物种轨迹。'+(i?'　物种 '+i+'　A '+fmt(end[0][i])+'　B '+fmt(end[1][i]):'')}
+info(sel);let at=e=>Math.floor((e.offsetX-l)/dx)+1;
+el.onpointermove=e=>{let i=at(e);if(i>0&&i<=50)info(i)};el.onpointerleave=()=>info(sel);
+el.onclick=e=>{let i=at(e);if(i>0&&i<=50){sel=i;$('pick').value=i;render()}};return}
+let prev=-100;
+for(let t of (linear?[0,T/5,2*T/5,3*T/5,4*T/5,T]:[0,.5,1,2,5,10,20,50,100,200,500,1000,2000]))if(t<=T&&X(t)-prev>34&&X(t)<r-32){ctx.fillText(t,X(t),b+16);prev=X(t)}
+ctx.fillText(T,r,b+16);ctx.fillText('时间 t',(l+r)/2,h-2);
+for(let j of [0,1]){ctx.strokeStyle=colors[j];ctx.globalAlpha=sel?1:.52;ctx.lineWidth=sel?2.4:1.1;ctx.setLineDash(j?[6,4]:[]);for(let i of ids){ctx.beginPath();for(let a of rows[j])ctx.lineTo(X(a[0]),Y(a[i]));ctx.stroke()}}
+function show(k){let i=sel||25;$('pointer').textContent='t = '+rows[0][k][0]+'　物种 '+i+'　A '+fmt(rows[0][k][i])+'　B '+fmt(rows[1][k][i])}
+show(rows[0].length-1);el.onpointermove=e=>{let k=0;while(k<rows[0].length-1&&X(rows[0][k][0])<e.offsetX)k++;show(k)}}
+for(let i of ix)$('pick').add(new Option('物种 '+(i+1),i+1));
+[...$('modes').children].forEach((b,i)=>b.onclick=()=>choose(i));
+$('pick').onchange=e=>{sel=+e.target.value;render()};$('axis').onchange=$('when').onchange=window.onresize=render;
+$('slider').oninput=e=>run(e.target.value);$('num').onchange=e=>run(e.target.value);$('time').onchange=()=>run(p);$('new').onclick=()=>{make(true);run(p)};
+$('save').onclick=()=>{let a=document.createElement('a'),csv=[['p','t',...ix.map(i=>'A'+(i+1)),...ix.map(i=>'B'+(i+1))].join(','),...rows[0].map((r,k)=>[p,...r,...rows[1][k].slice(1)].join(','))].join('\n');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='competition_AB_p'+p+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+choose(0)
+</script></html>

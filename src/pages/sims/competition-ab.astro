@@ -1,0 +1,41 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="非线性竞争模型双初值模拟 · 数值模拟"
+  description="加入 Allee 效应与饱和响应的竞争模型双初值交互模拟器：两组随机初值收敛到不同的稳定平衡状态（多稳态），沿两条稳定分支做数值延拓得到两个鞍结分岔（0.806981 / 0.811084，均通过零特征值与非退化条件检验）。"
+>
+  <article class="mx-auto max-w-6xl">
+    <nav class="mb-4 text-sm text-slate-500 dark:text-slate-400">
+      <a href="/sims/" class="hover:text-blue-600 dark:hover:text-blue-400">← 数值模拟</a>
+    </nav>
+
+    <h1 class="mb-2 text-2xl font-bold md:text-3xl">非线性竞争模型 · 双初值与两个鞍结分岔</h1>
+    <p class="mb-6 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+      经典竞争模型加入迁入 B、强 Allee 项 r·x(1−x/K)(x/C−1) 与饱和响应 x<sub>j</sub>/(1+h·x<sub>j</sub>)。固定 p=0.8，两组不同随机初值最终进入不同的稳定平衡状态——多稳态的直观演示。
+    </p>
+
+    <iframe
+      src="/sims/competition-ab.html"
+      title="非线性竞争模型双初值交互模拟"
+      class="w-full rounded-xl border border-slate-200 bg-white dark:border-slate-700"
+      style="height:1400px"
+      loading="lazy"
+    ></iframe>
+
+    <section class="mt-8 space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+      <div>
+        <h2 class="mb-2 text-lg font-bold text-slate-900 dark:text-slate-100">分支延拓结果</h2>
+        <ul class="list-disc space-y-1.5 pl-5">
+          <li>分支 A 鞍结分岔点：<b>0.806981</b>；分支 B：<b>0.811084</b></li>
+          <li>两个分岔点均通过零特征值及非退化条件检验；尚未穷举全部平衡分支，系统可能还存在其他鞍结分岔</li>
+          <li>理论侧：<b>0 ≤ p ≤ 0.1</b> 时系统至少存在两个渐近稳定平衡点（Toeplitz 谱性质 λ<sub>min</sub>(W) ≥ −α + 不变区域 + 势函数严格凸性，已证明）；p=0.8 亦通过计算机辅助验证</li>
+        </ul>
+      </div>
+      <p>
+        多稳态的数学证明与 Gao 一维降维失效分析见研究文件 [competition_proof.md](/research/competition/competition_proof.md)；鞍结数值求解程序见 [competition_folds.py](/research/competition/competition_folds.py)。
+      </p>
+    </section>
+  </article>
+</BaseLayout>

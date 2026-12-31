@@ -54,6 +54,28 @@ const ALL_SIMS: Sim[] = [
     preview:
       'repeating-linear-gradient(88deg, transparent 0 15px, rgba(37,99,235,0.7) 15px 17px, transparent 17px 33px) 0 55% / 100% 40% no-repeat, repeating-linear-gradient(88deg, transparent 0 22px, rgba(217,119,6,0.5) 22px 24px, transparent 24px 46px) 0 67% / 100% 26% no-repeat, radial-gradient(circle at 62% 26%, rgba(5,150,105,0.8) 0 5px, transparent 6px) 0 0 / 100% 100% no-repeat, linear-gradient(115deg, #0b1220 0%, #1e3a5f 100%)',
   },
+  {
+    slug: 'competition-classic',
+    title: '经典生态位竞争模型·谱理论对照',
+    description:
+      '实对称 Toeplitz 竞争模型（N=50, r_i=1, s=0.06, α=0.75, σ=6）的交互式模拟器：谱理论正定性临界点 p_c = 1 + s/λ_min(W) = 0.920（无需求解平衡点）与实际首次物种灭绝 0.943121（物种 8 和 43，相对误差 2.45%）的定量对照，直观呈现「平衡点可行性先于稳定性条件失效」。',
+    date: '2026-12-31',
+    tags: ['竞争网络', 'Toeplitz谱理论', '多稳态', '鞍结分岔'],
+    source: '竞争模型论文 · 谱理论线',
+    preview:
+      'linear-gradient(180deg, transparent 0 38%, rgba(37,99,235,0.0) 38% 40%, rgba(37,99,235,0.75) 40% 42%, rgba(37,99,235,0.0) 42% 58%, rgba(220,38,38,0.7) 58% 60%, transparent 60%) 0 0 / 100% 100% no-repeat, radial-gradient(circle at 24% 56%, rgba(5,150,105,0.9) 0 5px, transparent 6px) 0 0 / 100% 100% no-repeat, radial-gradient(circle at 76% 56%, rgba(5,150,105,0.9) 0 5px, transparent 6px) 0 0 / 100% 100% no-repeat, linear-gradient(115deg, #0b1220 0%, #14313f 100%)',
+  },
+  {
+    slug: 'competition-ab',
+    title: '非线性竞争模型·双初值多稳态',
+    description:
+      '加入 Allee 效应与饱和响应的竞争模型双初值模拟器：固定 p=0.8，两组随机初值收敛到不同稳定平衡状态（多稳态直观演示）；沿两条稳定分支数值延拓得到两个鞍结分岔 0.806981 / 0.811084（均通过零特征值与非退化检验）。理论侧已证明 0 ≤ p ≤ 0.1 至少两个稳定平衡点（Toeplitz 谱性质 + 不变区域 + 势函数凸性）。',
+    date: '2026-12-31',
+    tags: ['竞争网络', 'Allee效应', '多稳态', '鞍结分岔'],
+    source: '竞争模型论文 · 非线性线',
+    preview:
+      'linear-gradient(180deg, transparent 0 30%, rgba(37,99,235,0.75) 30% 32%, transparent 32% 70%, rgba(217,119,6,0.75) 70% 72%, transparent 72%) 0 0 / 100% 100% no-repeat, radial-gradient(circle at 70% 34%, rgba(220,38,38,0.9) 0 6px, transparent 7px) 0 0 / 100% 100% no-repeat, radial-gradient(circle at 82% 66%, rgba(220,38,38,0.9) 0 6px, transparent 7px) 0 0 / 100% 100% no-repeat, linear-gradient(115deg, #0b1220 0%, #1e3a5f 100%)',
+  },
 ];
 
 export const SIMS: Sim[] = ALL_SIMS.sort((a, b) => b.date.localeCompare(a.date));

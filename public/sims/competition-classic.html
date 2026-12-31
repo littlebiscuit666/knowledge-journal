@@ -1,0 +1,57 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>生态位竞争 · 50 物种模拟</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:28px 4%;max-width:1380px;background:#f3f6f7;color:#19354a;font:15px/1.6 "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}h1,h3,p{margin:0}h1{font-size:27px;letter-spacing:1px}small,p{color:#5b7284;font-size:13px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}main{display:grid;grid-template-columns:270px minmax(0,1fr);gap:16px;margin:20px 0}section,aside{background:white;border:1px solid #dce4e7;border-radius:16px;padding:20px}input,select,button{font:inherit;color:inherit;background:white;border:1px solid #cfdbdf;border-radius:8px;padding:6px 9px;accent-color:#007c72}button,select{cursor:pointer}button:hover,.on{background:#e4f6f1;color:#00675e;border-color:#45a899}input[type=range]{width:100%;margin:15px 0}input[type=number]{width:110px;color:#00786e;font-weight:bold}aside button{display:flex;width:100%;justify-content:space-between;margin-top:8px;font-size:14px}hr{border:0;border-top:1px solid #e3eaee;margin:19px 0}.stats{display:flex;justify-content:space-between;background:#f1f7f8;padding:12px 16px;border-radius:10px;margin:14px 0}.stats b{display:block;font-size:19px}canvas{display:block;width:100%;height:350px;touch-action:pan-y}#bars{height:145px}.legend{background:linear-gradient(90deg,#573ac3,#1678c4,#008d84,#b37b14,#d24334);height:5px;width:100px;display:inline-block;vertical-align:middle}#read{color:#006f68}summary{cursor:pointer}details{font-size:14px} @media(max-width:800px){main{grid-template-columns:1fr}body{padding:14px}section,aside{padding:12px}.stats{padding:10px;gap:5px}.stats b{font-size:15px}canvas{height:285px}}
+</style>
+<header><div><h1>生态位竞争 · 50 个物种</h1><p>Lotka–Volterra 竞争模型　/　高斯生态位重叠</p></div><button id="csv">导出轨迹 CSV ↓</button></header>
+<main><aside><div class="row"><b>竞争衰减 p</b><input id="num" type="number" step=".000001" min="0" max="1" value=".95"></div>
+<input id="p" type="range" min="0" max="1" step=".000001" value=".95"><div class="row"><small>0　竞争最强</small><small>1　无种间竞争</small></div><hr>
+<b>对比情景</b><div id="presets"></div><hr>
+<div class="row">模拟时长 T<select id="T"><option>20</option><option>100</option><option selected>500</option><option>2000</option><option>5000</option></select></div>
+<hr><p>从 p = 1 逐渐减小，正共存解在 p ≈ 0.943121 触及边界，物种 8 和 43 的平衡丰度同时降至零。</p><br><p>固定同一组随机初值，每次调参重新积分。临界附近收敛慢，可延长 T，观察末段变化。</p>
+</aside><section><div class="row"><h3>丰度随时间的变化</h3><select id="pick"><option value="-1">全部 50 个物种</option></select></div>
+<div class="stats"><div><small>末态丰度 > 0.01</small><b id="count"></b></div><div><small>末态总丰度</small><b id="total"></b></div><div><small>末态最大 |dx/dt|</small><b id="err"></b></div></div>
+<div class="row"><small>物种丰度 xᵢ(t)</small><small>编号 1　<span class="legend"></span>　50</small></div>
+<canvas id="plot"></canvas><p id="read"></p><hr><div class="row"><b>末态丰度分布</b><small>横轴为物种编号，点击柱子单独查看</small></div><canvas id="bars"></canvas>
+<p>0.01 仅为显示阈值。有限时间内丰度很小，不能据此判定灭绝。</p></section></main>
+<details open><summary>模型与计算设置</summary>dxᵢ/dt = xᵢ [r − s xᵢ − (1−p) Σⱼ≠ᵢ α exp(−(i−j)²/(4σ²)) xⱼ]　　r = 1，s = 0.06，α = 0.75，σ = 6。<p>初值在 [0.6, 1.4) 内均匀抽取，种子 42。对 ln x 做四阶 Runge–Kutta 积分，前 5 个时间单位步长 ≤ 0.02，之后 ≤ 0.2。CSV 导出图中采样点。</p></details>
+<script>
+const $=id=>document.getElementById(id),N=50,vec=()=>new Float64Array(N),ids=Array.from({length:N},(_,i)=>i);
+const W=ids.map(i=>Float64Array.from(ids,j=>i===j?0:.75*Math.exp(-( (i-j)**2 )/144)));
+let seed=42,x0=ids.map(()=>.6+.8*((seed=(1664525*seed+1013904223)>>>0)/4294967296)),data=[],P=.95;
+const cases=[[1,'无种间竞争'],[.95,'全物种共存'],[.943121,'共存边界附近'],[.94,'越过共存边界'],[.93,'竞争进一步增强'],[.5,'强竞争']];
+for(let [p,name] of cases){let b=document.createElement('button');b.innerHTML=name+'<b>'+p+'</b>';b.onclick=()=>run(p);$('presets').append(b)}
+for(let i of ids)$('pick').add(new Option('物种 '+(i+1),i));
+function simulate(p,T){
+let y=Float64Array.from(x0,Math.log),x=vec(),a=vec(),b=vec(),c=vec(),d=vec(),t=0,rows=[[0,...x0]];
+function f(k,h,out){for(let j=0;j<N;j++)x[j]=Math.exp(y[j]+h*k[j]);for(let i=0;i<N;i++){let v=0,w=W[i];for(let j=0;j<N;j++)v+=x[j]*w[j];out[i]=1-.06*x[i]-(1-p)*v}}
+for(let [end,dt] of [[5,.02],[T,.2]]){
+let n=Math.ceil((end-t)/dt),step=(end-t)/n,start=t;
+for(let k=1;k<=n;k++){f(d,0,a);f(a,step/2,b);f(b,step/2,c);f(c,step,d);
+for(let i=0;i<N;i++)y[i]+=step*(a[i]+2*b[i]+2*c[i]+d[i])/6;
+t=start+k*step;if(k%Math.ceil(n/1800)===0||k===n)rows.push([t,...y.map(Math.exp)])}}
+f(d,0,a);$('err').textContent=Math.max(...a.map((v,i)=>Math.abs(v*x[i]))).toExponential(2);
+$('count').textContent=x.filter(v=>v>.01).length+' / 50';$('total').textContent=x.reduce((u,v)=>u+v).toFixed(3);return rows}
+const color=i=>'hsl('+(255-250*i/49)+',72%,41%)';
+function draw(bar,hover){
+let el=$(bar?'bars':'plot'),w=el.clientWidth,h=el.clientHeight,D=devicePixelRatio,g=el.getContext('2d');el.width=w*D;el.height=h*D;g.scale(D,D);
+let l=43,r=w-18,b=h-32,top=12,sel=+$('pick').value,show=sel<0||bar?ids:[sel],last=data.at(-1),max=0;
+for(let row of bar?[last]:data)for(let i of show)max=Math.max(max,row[i+1]);
+max=Math.ceil(max*10.3)/10;let Y=v=>b-v/max*(b-top),X=t=>l+(r-l)*t/last[0];
+g.font='12px Arial';g.fillStyle='#537080';g.textAlign='right';
+let ticks=bar?2:5;for(let j=0;j<=ticks;j++){let v=max*j/ticks;g.fillText(+v.toFixed(2),l-7,Y(v)+4);g.fillStyle='#dfe8ec';g.fillRect(l,Y(v),r-l,1);g.fillStyle='#537080'}
+g.textAlign='center';
+if(bar){let dx=(r-l)/50;for(let i of ids){g.fillStyle=color(i);g.globalAlpha=sel<0||i===sel?1:.32;g.fillRect(l+i*dx+1,Y(last[i+1]),dx*.82,b-Y(last[i+1]));g.globalAlpha=1;if(!i||(i+1)%(w<500?10:5)===0)g.fillText(i+1,l+(i+.5)*dx,b+17)}return}
+for(let j=0;j<=5;j++)g.fillText(last[0]*j/5,X(last[0]*j/5),b+16);
+g.fillText('时间 t',(l+r)/2,h-2);
+for(let i of show){g.strokeStyle=color(i);g.lineWidth=sel<0?1.35:2.4;g.beginPath();for(let row of data)g.lineTo(X(row[0]),Y(row[i+1]));g.stroke()}
+let row=last,i=sel<0?7:sel;
+if(hover){row=data.reduce((a,z)=>Math.abs(X(z[0])-hover.offsetX)<Math.abs(X(a[0])-hover.offsetX)?z:a);i=show.reduce((a,j)=>Math.abs(Y(row[j+1])-hover.offsetY)<Math.abs(Y(row[a+1])-hover.offsetY)?j:a);g.fillStyle='#84969e';g.fillRect(X(row[0]),top,1,b-top);g.fillStyle=color(i);g.beginPath();g.arc(X(row[0]),Y(row[i+1]),4,0,7);g.fill()}
+$('read').textContent='物种 '+(i+1)+'　 t = '+(+row[0].toFixed(3))+'　 丰度 '+row[i+1].toPrecision(5)+'　｜　初值 '+x0[i].toFixed(4)}
+function redraw(){draw(false);draw(true)}
+function run(p){P=Math.max(0,Math.min(1,p));$('num').value=$('p').value=P;[...$('presets').children].forEach((b,i)=>b.classList.toggle('on',P===cases[i][0]));data=simulate(P,+$('T').value);redraw()}
+$('p').oninput=e=>run(+e.target.value);$('num').onchange=e=>run(+e.target.value);$('T').onchange=()=>run(P);$('pick').onchange=redraw;window.onresize=redraw;
+$('bars').onclick=e=>{let i=Math.floor((e.offsetX-43)*50/($('bars').clientWidth-61));if(i>=0&&i<50){$('pick').value=+$('pick').value===i?-1:i;redraw()}};
+$('plot').onpointermove=e=>draw(false,e);$('plot').onpointerleave=()=>draw(false);
+$('csv').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['t',...ids.map(i=>'x'+(i+1))].join(',')+'\n'+data.map(row=>row.join(',')).join('\n')],{type:'text/csv'}));a.download='competition_p'+P+'_T'+$('T').value+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+run(.95)
+</script></html>

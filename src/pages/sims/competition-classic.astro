@@ -1,0 +1,41 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="经典生态位竞争模型 · 数值模拟"
+  description="经典生态位竞争模型的交互式模拟器：实对称 Toeplitz 竞争矩阵，谱理论正定性临界点 p_c = 1 + s/λ_min(W) = 0.920 与实际首次物种灭绝临界点 0.943121（物种 8 和 43）的定量对比，验证「平衡点可行性先于稳定性条件失效」。"
+>
+  <article class="mx-auto max-w-6xl">
+    <nav class="mb-4 text-sm text-slate-500 dark:text-slate-400">
+      <a href="/sims/" class="hover:text-blue-600 dark:hover:text-blue-400">← 数值模拟</a>
+    </nav>
+
+    <h1 class="mb-2 text-2xl font-bold md:text-3xl">经典生态位竞争模型 · 谱理论 vs 实际灭绝</h1>
+    <p class="mb-6 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+      dx<sub>i</sub>/dt = x<sub>i</sub>[r<sub>i</sub> − s·x<sub>i</sub> − (1−p)·Σ<sub>j≠i</sub> W<sub>ij</sub>·x<sub>j</sub>]，实对称 Toeplitz 竞争矩阵（N=50, r<sub>i</sub>=1, s=0.06, α=0.75, σ=6）。p 增大意味着竞争减弱。
+    </p>
+
+    <iframe
+      src="/sims/competition-classic.html"
+      title="经典生态位竞争模型交互模拟"
+      class="w-full rounded-xl border border-slate-200 bg-white dark:border-slate-700"
+      style="height:1400px"
+      loading="lazy"
+    ></iframe>
+
+    <section class="mt-8 space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+      <div>
+        <h2 class="mb-2 text-lg font-bold text-slate-900 dark:text-slate-100">谱理论预测 vs 数值验证（σ=6，从 p=1 逐渐增强竞争）</h2>
+        <ul class="list-disc space-y-1.5 pl-5">
+          <li>谱理论正定性临界点：<b>p_c = 1 + s/λ<sub>min</sub>(W) = 0.920000</b>（无需显式求解平衡点）</li>
+          <li>实际首次物种灭绝临界点：<b>0.943121</b>，首次灭绝的是物种 8 和 43（关于生态位中心对称）</li>
+          <li>绝对误差 0.023121，相对误差 2.45%——并发现<b>平衡点可行性先于稳定性条件失效</b>：某些物种平衡丰度已降为零，竞争矩阵仍正定</li>
+        </ul>
+      </div>
+      <p>
+        生态位宽度 σ 扫描的完整数据见研究文件 <code>competition_sigma.csv</code>（[谱预测误差数据](/research/competition/competition_sigma.csv)）。
+      </p>
+    </section>
+  </article>
+</BaseLayout>
