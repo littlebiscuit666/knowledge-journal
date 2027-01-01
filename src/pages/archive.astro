@@ -1,0 +1,175 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import EntryCard from '../components/EntryCard.astro';
+import { formatDate, formatDateShort, getPublishedEntries, groupByDate } from '../lib/entries';
+
+const entries = await getPublishedEntries();
+const days = groupByDate(entries);
+
+// 服务端统计可用年份，供筛选下拉框使用
+const years = [...new Set(days.map(([, list]) => formatDateShort(list[0].data.date).slice(0, 4)))].sort(
+  (a, b) => Number(b) - Number(a)
+);
+const totalEntries = entries.length;
+---
+
+<BaseLayout title="按日期找日记 · 每日所学">
+  <div class="space-y-6">
+    <header class="space-y-1">
+      <h1 class="text-2xl font-bold">按日期找日记</h1>
+      <p class="text-sm text-slate-500 dark:text-slate-400">
+        共 {days.length} 天 · {totalEntries} 条。选一个日期直接跳到那天，或按年份 / 月份筛选。
+      </p>
+    </header>
+
+    <!-- 筛选工具条 -->
+    <div
+      class="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/95"
+    >
+      <label class="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
+        📅 选择日期
+        <input
+          id="archive-date"
+          type="date"
+          class="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+        />
+      </label>
+      <label class="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
+        年
+        <select
+          id="archive-year"
+          class="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+        >
+          <option value="">全部</option>
+          {years.map((y) => <option value={y}>{y}</option>)}
+        </select>
+      </label>
+      <label class="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
+        月
+        <select
+          id="archive-month"
+          class="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+        >
+          <option value="">全部</option>
+          {Array.from({ length: 12 }, (_, i) => (
+            <option value={String(i + 1).padStart(2, '0')}>{i + 1} 月</option>
+          ))}
+        </select>
+      </label>
+      <button
+        id="archive-clear"
+        class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800"
+      >
+        清除筛选
+      </button>
+      <span id="archive-status" class="ml-auto text-sm text-slate-500 dark:text-slate-400"></span>
+    </div>
+
+    <!-- 全部日期分组（按日倒序） -->
+    <div id="archive-list" class="space-y-8">
+      {
+        days.map(([day, dayEntries]) => {
+          const ds = formatDateShort(dayEntries[0].data.date);
+          return (
+            <section
+              class="archive-day space-y-3 scroll-mt-24 rounded-xl"
+              data-date={ds}
+              data-year={ds.slice(0, 4)}
+              data-month={ds.slice(5, 7)}
+              data-count={dayEntries.length}
+              id={`d-${ds}`}
+            >
+              <h2 class="text-lg font-bold">
+                <a href={`#d-${ds}`} class="hover:text-blue-600 dark:hover:text-blue-400" title="复制本日链接">
+                  {formatDate(dayEntries[0].data.date)}
+                </a>
+                <span class="ml-2 text-sm font-normal text-slate-400">{dayEntries.length} 条</span>
+              </h2>
+              {dayEntries.map((entry) => (
+                <EntryCard entry={entry} />
+              ))}
+            </section>
+          );
+        })
+      }
+      {
+        days.length === 0 && (
+          <p class="text-center text-slate-400 dark:text-slate-500">还没有记录，从今天开始吧。</p>
+        )
+      }
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .archive-day.is-flash {
+    outline: 2px solid rgb(59 130 246 / 0.7);
+    outline-offset: 6px;
+    border-radius: 0.75rem;
+  }
+</style>
+
+<script>
+  const groups = Array.from(document.querySelectorAll<HTMLElement>('.archive-day'));
+  const dateInput = document.getElementById('archive-date') as HTMLInputElement;
+  const yearSel = document.getElementById('archive-year') as HTMLSelectElement;
+  const monthSel = document.getElementById('archive-month') as HTMLSelectElement;
+  const clearBtn = document.getElementById('archive-clear') as HTMLButtonElement;
+  const status = document.getElementById('archive-status') as HTMLElement;
+
+  function apply(opts: { jump?: boolean } = {}) {
+    const d = dateInput.value;
+    const y = yearSel.value;
+    const m = monthSel.value;
+    let visibleDays = 0;
+    let visibleEntries = 0;
+    let matched: HTMLElement | null = null;
+
+    for (const g of groups) {
+      const gd = g.dataset.date ?? '';
+      const gy = gd.slice(0, 4);
+      const gm = gd.slice(5, 7);
+      // 有具体日期 → 只看该日；否则按年月筛选
+      const ok = d ? gd === d : (!y || gy === y) && (!m || gm === m);
+      g.classList.toggle('hidden', !ok);
+      if (ok) {
+        visibleDays += 1;
+        visibleEntries += Number(g.dataset.count ?? 0);
+        if (d && gd === d) matched = g;
+      }
+    }
+
+    if (d && !matched) {
+      status.textContent = `${d} 没有日记`;
+    } else if (d) {
+      status.textContent = `${d} · ${visibleEntries} 条`;
+    } else {
+      status.textContent = `${visibleDays} 天 · ${visibleEntries} 条`;
+    }
+
+    if (opts.jump && matched) {
+      matched.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      matched.classList.add('is-flash');
+      setTimeout(() => matched?.classList.remove('is-flash'), 2400);
+    }
+  }
+
+  dateInput.addEventListener('change', () => apply({ jump: true }));
+  yearSel.addEventListener('change', () => apply());
+  monthSel.addEventListener('change', () => apply());
+  clearBtn.addEventListener('click', () => {
+    dateInput.value = '';
+    yearSel.value = '';
+    monthSel.value = '';
+    apply();
+  });
+
+  // 支持 /archive/?date=2026-12-29 深链
+  const wanted = new URLSearchParams(window.location.search).get('date');
+  if (wanted && /^\d{4}-\d{2}-\d{2}$/.test(wanted)) {
+    dateInput.value = wanted;
+    apply({ jump: true });
+  } else {
+    apply();
+  }
+</script>
