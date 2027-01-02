@@ -22,6 +22,17 @@ export interface Sim {
 
 const ALL_SIMS: Sim[] = [
   {
+    slug: 'mutualistic-basin-explorer',
+    title: '吸引域交互实验室',
+    description:
+      '互惠-剥削快慢模型的吸引域探索器：后台 RK4 网格扫描实时渲染存活/灭绝吸引域底色、快慢零倾线与稳定极限环，点击或拖拽相平面换初值，「保留轨线」叠加对比。三个一键测试（u₀=0.06/0.35/0.82）直观演示非单调吸引域——太低灭绝、中间振荡、太高过冲灭绝；五个 r_u 预设穿越 Regime I→II→III，直达同宿危机后「脉冲投放也无法救回」的全灭绝区。',
+    date: '2027-01-02',
+    tags: ['吸引域', '极限环', '快慢系统', '互惠网络'],
+    source: '生态位韧性论文 · 第二篇模型',
+    preview:
+      'radial-gradient(ellipse at 42% 52%, transparent 50%, rgba(214,40,40,0.9) 53%, rgba(214,40,40,0.9) 56%, transparent 60%) 0 0 / 100% 100% no-repeat, radial-gradient(circle at 42% 52%, rgba(253,224,71,0.95) 0 5px, transparent 6px) 0 0 / 100% 100% no-repeat, linear-gradient(100deg, #bce3de 0%, #bce3de 55%, #f5d8d2 62%, #f5d8d2 100%)',
+  },
+  {
     slug: 'fast-slow-limit-cycle',
     title: '快慢系统与极限环',
     description:

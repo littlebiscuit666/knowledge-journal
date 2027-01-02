@@ -1,0 +1,1007 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import katex from 'katex';
+
+// .astro 模板的正文里 `{}` 会被编译器当成表达式，KaTeX 公式必须在这里服务端渲染好再用 set:html 注入
+const equationHtml = katex.renderToString(
+  String.raw`\dot u = u\Big(r_u + \dfrac{S_1}{1+qS_1} - \eta\,\beta_{12}v - u - c_u u^2\Big), \qquad \dot v = \varepsilon\, v\Big(r_v + \dfrac{\beta_{21}u}{1+q\beta_{21}u} - b_{22}v\Big), \qquad S_1 = \beta_{11}u + \beta_{12}v`,
+  { displayMode: true, throwOnError: false }
+);
+---
+
+<BaseLayout
+  title="吸引域交互实验室 · 数值模拟"
+  description="植物–传粉者互惠-剥削快慢模型的吸引域交互实验室（生态位韧性论文第二篇模型）：后台 RK4 网格扫描实时渲染存活/灭绝吸引域底色、快慢零倾线与稳定极限环，点击或拖拽相平面即可更换初值，三个一键测试直观演示「太低灭绝、中间振荡、太高过冲灭绝」的非单调吸引域结构。"
+>
+  <article class="mx-auto max-w-6xl">
+    <nav class="mb-4 text-sm text-slate-500 dark:text-slate-400">
+      <a href="/sims/" class="hover:text-blue-600 dark:hover:text-blue-400">← 数值模拟</a>
+    </nav>
+
+    <h1 class="mb-2 text-2xl font-bold md:text-3xl">吸引域交互实验室：初值怎么决定存续、振荡或灭绝？</h1>
+    <p class="mb-6 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+      互惠-剥削快慢模型的吸引域探索器（基准参数 a = 2.0, N = 50, ε = 0.05, η = 0.62, q = 0.50, c<sub>u</sub> = 0.80, r<sub>v</sub> = −0.15）。
+      直接在相图上<b>点击或拖动</b>修改初值 (u₀, v₀)，实时观察轨线是进入极限环/平衡态还是坠向灭绝；切五个 r<sub>u</sub> 预设穿越 Regime I → II → III。
+    </p>
+
+    <div class="sim-scope">
+      <div class="layout">
+        <!-- 左侧控制面板 -->
+        <div class="card">
+          <div class="section">
+            <h2>1. 选择植物增长率 rᵤ</h2>
+            <div class="preset-grid" id="presetGrid">
+              <button class="btn" data-ru="-0.15">rᵤ = -0.15<small>Regime I · 稳定共存点</small></button>
+              <button class="btn" data-ru="-0.212">rᵤ = -0.212<small>Regime II · 刚过 Hopf</small></button>
+              <button class="btn active" data-ru="-0.2168">rᵤ = -0.2168<small>Regime II · 有界极限环</small></button>
+              <button class="btn" data-ru="-0.2175">rᵤ = -0.2175<small>Regime II · 逼近同宿</small></button>
+              <button class="btn" data-ru="-0.220" style="grid-column: span 2;">rᵤ = -0.220<small>Regime III · 极限环已消失（全灭绝）</small></button>
+            </div>
+            <div class="slider-row" style="margin-top:10px;">
+              <div class="slider-head">
+                <span>连续微调 rᵤ</span>
+                <input type="number" id="ruNum" step="0.0005" min="-0.25" max="-0.10" value="-0.2168" />
+              </div>
+              <input type="range" id="ruSlider" min="-0.225" max="-0.140" step="0.0002" value="-0.2168" />
+            </div>
+          </div>
+
+          <div class="section">
+            <h2>2. 调整初值 (u₀, v₀)</h2>
+            <div class="slider-row">
+              <div class="slider-head">
+                <span>植物初值 u₀</span>
+                <input type="number" id="u0Num" step="0.005" min="0.001" max="1.05" value="0.350" />
+              </div>
+              <input type="range" id="u0Slider" min="0.001" max="1.05" step="0.001" value="0.350" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head">
+                <span>传粉者初值 v₀</span>
+                <input type="number" id="v0Num" step="0.005" min="0.001" max="0.65" value="0.300" />
+              </div>
+              <input type="range" id="v0Slider" min="0.001" max="0.65" step="0.001" value="0.300" />
+            </div>
+            <div class="btn-row" style="margin-top:8px;">
+              <button class="btn-sm" id="btnTestLow">试左侧 u₀=0.06</button>
+              <button class="btn-sm" id="btnTestMid">试中间 u₀=0.35</button>
+              <button class="btn-sm" id="btnTestHigh">试右侧 u₀=0.82</button>
+            </div>
+          </div>
+
+          <div class="section">
+            <h2>3. 轨线与图层显示</h2>
+            <div class="btn-row" style="margin-bottom:8px;">
+              <button class="btn-sm primary" id="btnAnim">播放动画</button>
+              <button class="btn-sm" id="btnPin">保留当前轨线</button>
+              <button class="btn-sm" id="btnClear">清空对比轨线</button>
+            </div>
+            <div class="check-list">
+              <label><input type="checkbox" id="chkBasin" checked /> 吸引域底色</label>
+              <label><input type="checkbox" id="chkNullclines" checked /> 快/慢零倾线</label>
+              <label><input type="checkbox" id="chkQuiver" /> 向量场箭头</label>
+              <label><input type="checkbox" id="chkSlice" checked /> v₀=0.3 参考线</label>
+            </div>
+          </div>
+
+          <div class="section">
+            <h2>4. 当前初值归宿判定</h2>
+            <div id="statusBox" class="status-box ok">
+              <div class="status-title" id="statusTitle">计算中...</div>
+              <div id="statusDetail"></div>
+            </div>
+          </div>
+
+          <div class="section">
+            <h2>降维二维方程（Eqs. 8–9）</h2>
+            <div class="eq-box">
+              du/dt = u [ rᵤ + S₁/(1+qS₁) - ηβ₁₂v - u - cᵤu² ]<br />
+              dv/dt = ε v [ rᵥ + β₂₁u/(1+qβ₂₁u) - b₂₂v ]<br />
+              S₁ = β₁₁u + β₁₂v,  Sₙ(2.0) = 6.7732
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧可视化 -->
+        <div class="right-col">
+          <div class="card">
+            <h2>
+              <span>相平面 (u, v) 与吸引域（点击或拖拽设置初值）</span>
+              <span id="basinStatus" class="panel-note"></span>
+            </h2>
+            <div class="canvas-wrap">
+              <canvas id="phaseCanvas" width="900" height="560"></canvas>
+            </div>
+            <div class="legend-bar">
+              <span class="leg-item"><span class="swatch" style="background:#bce3de;"></span>存活吸引域 Ω(E*)/Ω(Γ)</span>
+              <span class="leg-item"><span class="swatch" style="background:#f5d8d2;"></span>灭绝吸引域 Ω(E₀)</span>
+              <span class="leg-item"><span class="line-sw" style="background:#d62828;"></span>稳定极限环 Γ</span>
+              <span class="leg-item"><span class="line-sw" style="background:#1d4ed8;"></span>当前轨线</span>
+              <span class="leg-item"><span class="line-sw" style="background:#2563eb; opacity:0.45;"></span>快零倾线 du/dt=0</span>
+              <span class="leg-item"><span class="line-sw" style="background:#d97706; opacity:0.65;"></span>慢零倾线 dv/dt=0</span>
+              <span class="leg-item"><span class="dot-sw" style="background:#0e7c5b;"></span>稳定点 E*</span>
+              <span class="leg-item"><span class="dot-sw" style="border:2px solid #7b2cbf; background:#fff;"></span>不稳定焦点 E*</span>
+              <span class="leg-item"><span class="dot-sw saddle-sw"></span>鞍点 Eₛ</span>
+            </div>
+            <div class="hint">小技巧：在 rᵤ = -0.2168 下，把 v₀ 设为 0.300，分别点击 u₀ = 0.06、0.35、0.82 并点「保留当前轨线」，即可直观对比「太低灭绝、中间振荡、太高过冲灭绝」。</div>
+          </div>
+
+          <div class="card">
+            <h2>
+              <span>时间序列 u(t), v(t)</span>
+              <span class="panel-note">t ∈ [0, 600]</span>
+            </h2>
+            <div class="canvas-wrap">
+              <canvas id="tsCanvas" width="900" height="220"></canvas>
+            </div>
+            <div class="legend-bar">
+              <span class="leg-item"><span class="line-sw" style="background:#0e7c5b;"></span>植物平均丰度 u(t)</span>
+              <span class="leg-item"><span class="line-sw" style="background:#d97706;"></span>传粉者平均丰度 v(t)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section class="mt-10 space-y-6 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+      <div>
+        <h2 class="mb-2 text-lg font-bold text-slate-900 dark:text-slate-100">模型与数值方法</h2>
+        <p>模拟器求解的是互惠-剥削快慢系统的 2D 降维方程（快变量 = 植物丰度 <i>u</i>，慢变量 = 传粉者丰度 <i>v</i>）：</p>
+        <div class="my-3 overflow-x-auto" set:html={equationHtml} />
+        <p>
+          耦合系数按第二篇论文 Table 1 生成：β₁₁ = 0.95(Sₙ−1)，β₁₂ = 0.35·Sₙ，β₂₁ = 0.55·Sₙ，
+          其中生态位重叠总和 Sₙ(a = 2.0, N = 50) = 6.7732。全部计算在浏览器本地完成，零后端：
+          轨线用 RK4 积分（T = 600）；吸引域底色由后台 150×150 网格 RK4 扫描（每格积分至 T ≈ 1100，按尾段 u 是否越过 0.005 判定存活/灭绝），
+          按 r<sub>u</sub> 缓存；平衡点在慢零倾线上扫描 + 二分求根，用数值雅可比的迹与行列式分类（稳定 / 不稳定 / 鞍点）；
+          存在不稳定焦点时从其近旁积分提取稳定极限环 Γ。
+        </p>
+      </div>
+
+      <div>
+        <h2 class="mb-2 text-lg font-bold text-slate-900 dark:text-slate-100">五个 r_u 预设分别对应什么</h2>
+        <ul class="list-disc space-y-1.5 pl-5">
+          <li><b>Regime I（r<sub>u</sub> = −0.15）</b>：Hopf 阈值以下，唯一稳定共存平衡点 E*，无振荡。</li>
+          <li><b>Regime II（−0.212 / −0.2168 / −0.2175）</b>：刚过 Hopf → 充分发展的有界极限环 → 逼近同宿危机，环越来越大、灭绝吸引域不断蚕食存活域。</li>
+          <li><b>Regime III（r<sub>u</sub> = −0.220）</b>：越过同宿分岔 r<sub>hom</sub> ≈ −0.2178，极限环已消失，全平面坠向灭绝——此时<b>仅靠修改初值（脉冲投放）已无法恢复</b>，必须先改参数，正是第三篇论文「吸引子是否存在」的前置判据。</li>
+        </ul>
+      </div>
+
+      <div>
+        <h2 class="mb-2 text-lg font-bold text-slate-900 dark:text-slate-100">怎么玩</h2>
+        <ul class="list-disc space-y-1.5 pl-5">
+          <li>点击 / 拖拽相平面任意位置 = 更换初值并实时重算归宿；「保留当前轨线」可叠加多条对比轨线。</li>
+          <li>三个一键测试（u₀ = 0.06 / 0.35 / 0.82，v₀ = 0.3）直观演示<b>非单调吸引域</b>：太低跨不过 Allee 阈值而灭绝、中间落入极限环振荡、太高因过冲回落被甩进灭绝域——「丰度越高不一定越安全」。</li>
+          <li>勾掉「吸引域底色」可看纯相图；打开「向量场箭头」观察流场方向；切到 Regime III 观察全域变红。</li>
+        </ul>
+      </div>
+
+      <div>
+        <h2 class="mb-2 text-lg font-bold text-slate-900 dark:text-slate-100">与第三篇论文的联系</h2>
+        <p>
+          这个探索器就是「动力学降维 → 吸引域预测 → 最小丰度干预」研究主线的可视化前端：
+          绿/红底色的分界面即低维吸引域边界，跨边界所需的最小初值跳变即最小救援脉冲
+          （Minimal Rescue Shock），而 u₀ 过大反而灭绝的上界过冲分支则给出安全投放上限——
+          两者共同构成第三篇论文要解析刻画的「安全干预窗口」。
+        </p>
+      </div>
+    </section>
+
+<style is:global>
+  .sim-scope .layout {
+    display: grid;
+    grid-template-columns: 330px 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 960px) { .sim-scope .layout { grid-template-columns: 1fr; } }
+  .sim-scope .card {
+    background: #ffffff;
+    border: 1px solid #dde3ea;
+    border-radius: 10px;
+    padding: 14px 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .sim-scope .card h2 {
+    margin: 0 0 10px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #1b2631;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sim-scope .panel-note { font-size: 12px; font-weight: 400; color: #5b6b7c; }
+  .sim-scope .section {
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #eef1f5;
+  }
+  .sim-scope .section:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+  .sim-scope .preset-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .sim-scope button.btn {
+    border: 1px solid #dde3ea;
+    background: #fff;
+    color: #1b2631;
+    border-radius: 7px;
+    padding: 7px 9px;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    text-align: left;
+  }
+  .sim-scope button.btn:hover { border-color: #0a7e8c; background: #f8fcfd; }
+  .sim-scope button.btn.active {
+    border-color: #0a7e8c;
+    background: #e4f4f6;
+    color: #06545e;
+    font-weight: 600;
+  }
+  .sim-scope .btn small { display: block; font-size: 11px; color: #5b6b7c; font-weight: 400; }
+  .sim-scope .btn.active small { color: #0a6875; }
+  .sim-scope .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .sim-scope button.btn-sm {
+    border: 1px solid #dde3ea;
+    background: #fff;
+    color: #1b2631;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .sim-scope button.btn-sm:hover { border-color: #0a7e8c; }
+  .sim-scope button.btn-sm.primary { background: #0a7e8c; color: #fff; border-color: #0a7e8c; }
+  .sim-scope button.btn-sm.primary:hover { background: #086874; }
+  .sim-scope .slider-row { margin: 8px 0; }
+  .sim-scope .slider-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12.5px;
+    margin-bottom: 3px;
+  }
+  .sim-scope .slider-head input[type="number"] {
+    width: 78px;
+    padding: 2px 5px;
+    border: 1px solid #dde3ea;
+    border-radius: 5px;
+    font-size: 12.5px;
+    font-family: ui-monospace, Consolas, monospace;
+    text-align: right;
+  }
+  .sim-scope input[type="range"] { width: 100%; accent-color: #0a7e8c; cursor: pointer; }
+  .sim-scope .check-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 10px;
+    font-size: 12.5px;
+  }
+  .sim-scope .check-list label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .sim-scope .status-box {
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    border: 1px solid #dde3ea;
+  }
+  .sim-scope .status-box.ok { background: #e5f6f0; border-color: #9edbc7; color: #0a5841; }
+  .sim-scope .status-box.danger { background: #fdecea; border-color: #f1b7b1; color: #8c261c; }
+  .sim-scope .status-title { font-weight: 700; font-size: 13.5px; margin-bottom: 3px; }
+  .sim-scope .right-col { display: flex; flex-direction: column; gap: 14px; }
+  .sim-scope .canvas-wrap { position: relative; width: 100%; }
+  .sim-scope canvas {
+    display: block;
+    width: 100%;
+    border-radius: 8px;
+    border: 1px solid #dde3ea;
+    background: #fff;
+  }
+  .sim-scope #phaseCanvas { cursor: crosshair; }
+  .sim-scope .legend-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 8px;
+    font-size: 12px;
+    color: #5b6b7c;
+    align-items: center;
+  }
+  .sim-scope .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+  .sim-scope .swatch {
+    width: 13px; height: 13px; border-radius: 3px; display: inline-block; border: 1px solid rgba(0,0,0,0.15);
+  }
+  .sim-scope .dot-sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .sim-scope .saddle-sw {
+    background: #555; border-radius: 0; transform: rotate(45deg); width: 8px; height: 8px;
+  }
+  .sim-scope .line-sw { width: 16px; height: 3px; display: inline-block; border-radius: 2px; }
+  .sim-scope .hint { font-size: 12px; color: #5b6b7c; margin-top: 6px; }
+  .sim-scope .eq-box {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 11.5px;
+    background: #f8fafc;
+    border: 1px solid #e6ebf1;
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: #2c3e50;
+    line-height: 1.55;
+  }
+</style>
+
+<script is:inline>
+// ============================================================
+// 1. Model Parameters (Paper 2, Table 1, a = 2.0, n = 50)
+// ============================================================
+const N_SPEC = 50;
+const A_NICHE = 2.0;
+let Sn = 1.0;
+for (let m = 1; m < N_SPEC; m++) {
+  Sn += 2.0 * (1.0 - m / N_SPEC) * Math.exp(-(m * m) / (4.0 * A_NICHE * A_NICHE));
+}
+const ALPHA11 = 0.95, ALPHA12 = 0.35, ALPHA21 = 0.55;
+const BETA11 = ALPHA11 * (Sn - 1.0);
+const BETA12 = ALPHA12 * Sn;
+const BETA21 = ALPHA21 * Sn;
+const Q = 0.50, ETA = 0.62, CU = 0.80, B22 = 1.00, RV = -0.15, EPS = 0.05;
+
+const U_MIN = 0.0, U_MAX = 1.05;
+const V_MIN = 0.0, V_MAX = 0.65;
+
+let state = {
+  ru: -0.2168,
+  u0: 0.35,
+  v0: 0.30,
+  showBasin: true,
+  showNullclines: true,
+  showQuiver: false,
+  showSlice: true,
+  pinned: [], // [{u0, v0, traj, alive, color}]
+  animating: false,
+  animIdx: 0,
+  animReq: null
+};
+
+const basinCache = new Map(); // key: ru.toFixed(5) -> {grid, res, lc, eqs}
+
+// ============================================================
+// 2. ODE & RK4 Integrator
+// ============================================================
+function deriv(u, v, ru) {
+  const S1 = BETA11 * u + BETA12 * v;
+  const S21 = BETA21 * u;
+  const du = u * (ru + S1 / (1.0 + Q * S1) - ETA * BETA12 * v - u - CU * u * u);
+  const dv = EPS * v * (RV + S21 / (1.0 + Q * S21) - B22 * v);
+  return [du, dv];
+}
+
+function rk4Step(u, v, ru, dt) {
+  const [k1u, k1v] = deriv(u, v, ru);
+  const [k2u, k2v] = deriv(u + 0.5 * dt * k1u, v + 0.5 * dt * k1v, ru);
+  const [k3u, k3v] = deriv(u + 0.5 * dt * k2u, v + 0.5 * dt * k2v, ru);
+  const [k4u, k4v] = deriv(u + dt * k3u, v + dt * k3v, ru);
+  const un = Math.max(0, u + (dt / 6.0) * (k1u + 2 * k2u + 2 * k3u + k4u));
+  const vn = Math.max(0, v + (dt / 6.0) * (k1v + 2 * k2v + 2 * k3v + k4v));
+  return [un, vn];
+}
+
+function integrateTrajectory(u0, v0, ru, T = 600, dt = 0.1) {
+  const steps = Math.floor(T / dt);
+  const pts = new Float64Array((steps + 1) * 2);
+  let u = u0, v = v0;
+  pts[0] = u; pts[1] = v;
+  for (let i = 1; i <= steps; i++) {
+    [u, v] = rk4Step(u, v, ru, dt);
+    pts[2 * i] = u;
+    pts[2 * i + 1] = v;
+  }
+  // Check fate by continuing up to T_check = 1200 if needed
+  let uc = u, vc = v;
+  let uMinTail = Infinity, uMaxTail = -Infinity;
+  const extraSteps = Math.floor(600 / dt);
+  for (let i = 0; i < extraSteps; i++) {
+    [uc, vc] = rk4Step(uc, vc, ru, dt);
+    if (i > extraSteps * 0.5) {
+      if (uc < uMinTail) uMinTail = uc;
+      if (uc > uMaxTail) uMaxTail = uc;
+    }
+  }
+  const alive = uMaxTail > 0.005;
+  const oscillatory = alive && (uMaxTail - uMinTail > 0.005);
+  return { pts, steps, dt, alive, oscillatory, uEnd: uc, vEnd: vc, uMinTail, uMaxTail };
+}
+
+// Find interior equilibria by scanning H(u) = 0 on u > u_min
+function findInteriorEquilibria(ru) {
+  const uMin = Math.abs(RV) / (BETA21 * (1.0 - Q * Math.abs(RV)));
+  function vStar(u) {
+    return (RV + (BETA21 * u) / (1.0 + Q * BETA21 * u)) / B22;
+  }
+  function H(u) {
+    const v = vStar(u);
+    const S1 = BETA11 * u + BETA12 * v;
+    return ru + S1 / (1.0 + Q * S1) - ETA * BETA12 * v - u - CU * u * u;
+  }
+  const eqs = [];
+  const N = 800;
+  const uHi = 1.0;
+  let prevU = uMin + 1e-5;
+  let prevH = H(prevU);
+  for (let i = 1; i <= N; i++) {
+    const curU = uMin + 1e-5 + (uHi - uMin) * (i / N);
+    const curH = H(curU);
+    if (prevH * curH <= 0) {
+      // Bisection
+      let lo = prevU, hi = curU, fLo = prevH;
+      for (let it = 0; it < 40; it++) {
+        const mid = 0.5 * (lo + hi);
+        const fMid = H(mid);
+        if (fLo * fMid <= 0) { hi = mid; } else { lo = mid; fLo = fMid; }
+      }
+      const uEq = 0.5 * (lo + hi);
+      const vEq = vStar(uEq);
+      // Classify via numerical Jacobian
+      const h = 1e-6;
+      const [f0u, f0v] = deriv(uEq, vEq, ru);
+      const [f1u, f1v] = deriv(uEq + h, vEq, ru);
+      const [f2u, f2v] = deriv(uEq, vEq + h, ru);
+      const j11 = (f1u - f0u) / h, j12 = (f2u - f0u) / h;
+      const j21 = (f1v - f0v) / h, j22 = (f2v - f0v) / h;
+      const tr = j11 + j22;
+      const det = j11 * j22 - j12 * j21;
+      let type = "saddle";
+      if (det > 0) type = tr < 0 ? "stable" : "unstable";
+      eqs.push({ u: uEq, v: vEq, type });
+    }
+    prevU = curU; prevH = curH;
+  }
+  return eqs;
+}
+
+// Compute basin grid (fast RK4) + limit cycle if present
+function getBasinData(ru) {
+  const key = ru.toFixed(5);
+  if (basinCache.has(key)) return basinCache.get(key);
+
+  const res = 150;
+  const grid = new Uint8Array(res * res);
+  const dt = 0.22;
+  const steps = Math.floor(1100 / dt);
+  const tailStart = Math.floor(steps * 0.78);
+
+  for (let iy = 0; iy < res; iy++) {
+    const v0 = V_MIN + (V_MAX - V_MIN) * ((iy + 0.5) / res);
+    for (let ix = 0; ix < res; ix++) {
+      const u0 = U_MIN + (U_MAX - U_MIN) * ((ix + 0.5) / res);
+      let u = u0, v = v0;
+      let maxU = 0;
+      for (let s = 0; s < steps; s++) {
+        [u, v] = rk4Step(u, v, ru, dt);
+        if (u < 1e-6 && v < 1e-5) { maxU = 0; break; }
+        if (s >= tailStart && u > maxU) maxU = u;
+      }
+      grid[iy * res + ix] = maxU > 0.005 ? 1 : 0;
+    }
+  }
+
+  const eqs = findInteriorEquilibria(ru);
+  let lc = null;
+  const unstableEq = eqs.find(e => e.type === "unstable");
+  if (unstableEq) {
+    // Integrate from near unstable focus to extract limit cycle
+    let u = unstableEq.u + 0.02, v = unstableEq.v;
+    const dtLc = 0.08;
+    for (let i = 0; i < 18000; i++) [u, v] = rk4Step(u, v, ru, dtLc);
+    if (u > 0.005) {
+      const pts = [];
+      let minU = Infinity, maxU = -Infinity;
+      for (let i = 0; i < 3200; i++) {
+        [u, v] = rk4Step(u, v, ru, dtLc);
+        pts.push([u, v]);
+        if (u < minU) minU = u;
+        if (u > maxU) maxU = u;
+      }
+      if (maxU - minU > 0.005) lc = pts;
+    }
+  }
+
+  const data = { grid, res, eqs, lc };
+  basinCache.set(key, data);
+  return data;
+}
+
+// ============================================================
+// 3. Coordinate Transforms & Drawing
+// ============================================================
+const phaseCanvas = document.getElementById("phaseCanvas");
+const pCtx = phaseCanvas.getContext("2d");
+const tsCanvas = document.getElementById("tsCanvas");
+const tCtx = tsCanvas.getContext("2d");
+
+const PAD = { l: 58, r: 22, t: 18, b: 44 };
+function uToX(u) { return PAD.l + ((u - U_MIN) / (U_MAX - U_MIN)) * (phaseCanvas.width - PAD.l - PAD.r); }
+function vToY(v) { return phaseCanvas.height - PAD.b - ((v - V_MIN) / (V_MAX - V_MIN)) * (phaseCanvas.height - PAD.t - PAD.b); }
+function xToU(x) { return U_MIN + ((x - PAD.l) / (phaseCanvas.width - PAD.l - PAD.r)) * (U_MAX - U_MIN); }
+function yToV(y) { return V_MIN + ((phaseCanvas.height - PAD.b - y) / (phaseCanvas.height - PAD.t - PAD.b)) * (V_MAX - V_MIN); }
+
+let currentTraj = null;
+
+function drawAll(animLimitIdx = null) {
+  const bData = getBasinData(state.ru);
+  if (!currentTraj) {
+    currentTraj = integrateTrajectory(state.u0, state.v0, state.ru);
+  }
+  drawPhase(bData, currentTraj, animLimitIdx);
+  drawTimeSeries(currentTraj, animLimitIdx);
+  updateStatusBox(currentTraj);
+}
+
+function drawPhase(bData, traj, animLimitIdx) {
+  const W = phaseCanvas.width, H = phaseCanvas.height;
+  const pw = W - PAD.l - PAD.r, ph = H - PAD.t - PAD.b;
+  pCtx.clearRect(0, 0, W, H);
+  pCtx.fillStyle = "#ffffff";
+  pCtx.fillRect(0, 0, W, H);
+
+  // 1. Basin background
+  if (state.showBasin) {
+    const res = bData.res;
+    const off = document.createElement("canvas");
+    off.width = res; off.height = res;
+    const oCtx = off.getContext("2d");
+    const img = oCtx.createImageData(res, res);
+    for (let iy = 0; iy < res; iy++) {
+      for (let ix = 0; ix < res; ix++) {
+        const val = bData.grid[iy * res + ix];
+        // Check boundary pixel
+        const isEdge =
+          (ix > 0 && bData.grid[iy * res + ix - 1] !== val) ||
+          (iy > 0 && bData.grid[(iy - 1) * res + ix] !== val);
+        const py = res - 1 - iy;
+        const idx = (py * res + ix) * 4;
+        if (isEdge) {
+          img.data[idx] = 31; img.data[idx + 1] = 78; img.data[idx + 2] = 95; img.data[idx + 3] = 255;
+        } else if (val === 1) {
+          img.data[idx] = 188; img.data[idx + 1] = 227; img.data[idx + 2] = 222; img.data[idx + 3] = 255;
+        } else {
+          img.data[idx] = 245; img.data[idx + 1] = 216; img.data[idx + 2] = 210; img.data[idx + 3] = 255;
+        }
+      }
+    }
+    oCtx.putImageData(img, 0, 0);
+    pCtx.imageSmoothingEnabled = false;
+    pCtx.drawImage(off, PAD.l, PAD.t, pw, ph);
+    pCtx.imageSmoothingEnabled = true;
+  }
+
+  // Clip plot area
+  pCtx.save();
+  pCtx.beginPath();
+  pCtx.rect(PAD.l, PAD.t, pw, ph);
+  pCtx.clip();
+
+  // Grid lines
+  pCtx.strokeStyle = "rgba(0,0,0,0.06)";
+  pCtx.lineWidth = 1;
+  for (let u = 0.2; u <= 1.01; u += 0.2) {
+    const x = uToX(u);
+    pCtx.beginPath(); pCtx.moveTo(x, PAD.t); pCtx.lineTo(x, H - PAD.b); pCtx.stroke();
+  }
+  for (let v = 0.1; v <= 0.61; v += 0.1) {
+    const y = vToY(v);
+    pCtx.beginPath(); pCtx.moveTo(PAD.l, y); pCtx.lineTo(W - PAD.r, y); pCtx.stroke();
+  }
+
+  // 2. Vector field arrows
+  if (state.showQuiver) {
+    pCtx.strokeStyle = "rgba(30,41,59,0.28)";
+    pCtx.lineWidth = 1;
+    const nu = 22, nv = 14;
+    for (let i = 1; i < nu; i++) {
+      for (let j = 1; j < nv; j++) {
+        const u = U_MIN + (U_MAX - U_MIN) * (i / nu);
+        const v = V_MIN + (V_MAX - V_MIN) * (j / nv);
+        const [du, dv] = deriv(u, v, state.ru);
+        const sx = du / (U_MAX - U_MIN), sy = -dv / (V_MAX - V_MIN);
+        const norm = Math.hypot(sx, sy);
+        if (norm < 1e-8) continue;
+        const len = 14;
+        const dx = (sx / norm) * len, dy = (sy / norm) * len;
+        const x0 = uToX(u), y0 = vToY(v);
+        pCtx.beginPath();
+        pCtx.moveTo(x0, y0);
+        pCtx.lineTo(x0 + dx, y0 + dy);
+        pCtx.stroke();
+        // tiny arrowhead
+        const ang = Math.atan2(dy, dx);
+        pCtx.beginPath();
+        pCtx.moveTo(x0 + dx, y0 + dy);
+        pCtx.lineTo(x0 + dx - 4 * Math.cos(ang - 0.5), y0 + dy - 4 * Math.sin(ang - 0.5));
+        pCtx.moveTo(x0 + dx, y0 + dy);
+        pCtx.lineTo(x0 + dx - 4 * Math.cos(ang + 0.5), y0 + dy - 4 * Math.sin(ang + 0.5));
+        pCtx.stroke();
+      }
+    }
+  }
+
+  // 3. Fast & slow nullclines
+  if (state.showNullclines) {
+    // Slow nullcline dv/dt = 0 -> v = (rv + beta21*u/(1+q*beta21*u))/b22
+    pCtx.strokeStyle = "rgba(217,119,6,0.75)";
+    pCtx.lineWidth = 1.6;
+    pCtx.setLineDash([6, 4]);
+    pCtx.beginPath();
+    let started = false;
+    for (let i = 0; i <= 300; i++) {
+      const u = U_MIN + (U_MAX - U_MIN) * (i / 300);
+      const v = (RV + (BETA21 * u) / (1 + Q * BETA21 * u)) / B22;
+      if (v >= V_MIN && v <= V_MAX) {
+        if (!started) { pCtx.moveTo(uToX(u), vToY(v)); started = true; }
+        else pCtx.lineTo(uToX(u), vToY(v));
+      }
+    }
+    pCtx.stroke();
+    pCtx.setLineDash([]);
+
+    // Fast nullcline du/dt = 0 (marching scan on coarse grid for zero-contour of f(u,v)/u)
+    pCtx.fillStyle = "rgba(37,99,235,0.55)";
+    for (let i = 1; i <= 260; i++) {
+      const u = U_MIN + (U_MAX - U_MIN) * (i / 260);
+      let prevF = null, prevV = null;
+      for (let j = 0; j <= 160; j++) {
+        const v = V_MIN + (V_MAX - V_MIN) * (j / 160);
+        const S1 = BETA11 * u + BETA12 * v;
+        const f = state.ru + S1 / (1 + Q * S1) - ETA * BETA12 * v - u - CU * u * u;
+        if (prevF !== null && prevF * f <= 0) {
+          const vZero = prevV + (v - prevV) * (Math.abs(prevF) / (Math.abs(prevF) + Math.abs(f) + 1e-12));
+          pCtx.fillRect(uToX(u) - 1, vToY(vZero) - 1, 2.2, 2.2);
+        }
+        prevF = f; prevV = v;
+      }
+    }
+  }
+
+  // 4. v0 = 0.3 reference line
+  if (state.showSlice) {
+    const y3 = vToY(0.3);
+    pCtx.strokeStyle = "rgba(38,70,83,0.65)";
+    pCtx.lineWidth = 1.2;
+    pCtx.setLineDash([5, 5]);
+    pCtx.beginPath(); pCtx.moveTo(PAD.l, y3); pCtx.lineTo(W - PAD.r, y3); pCtx.stroke();
+    pCtx.setLineDash([]);
+    pCtx.fillStyle = "#264653";
+    pCtx.font = "11px sans-serif";
+    pCtx.fillText("v₀ = 0.30", W - PAD.r - 52, y3 - 5);
+  }
+
+  // 5. Limit cycle
+  if (bData.lc) {
+    pCtx.strokeStyle = "#d62828";
+    pCtx.lineWidth = 2.4;
+    pCtx.beginPath();
+    bData.lc.forEach((pt, idx) => {
+      const x = uToX(pt[0]), y = vToY(pt[1]);
+      if (idx === 0) pCtx.moveTo(x, y); else pCtx.lineTo(x, y);
+    });
+    pCtx.stroke();
+  }
+
+  // 6. Pinned comparison trajectories
+  const pinColors = ["#6d28d9", "#0f766e", "#b45309", "#be123c", "#334155"];
+  state.pinned.forEach((item, idx) => {
+    const col = pinColors[idx % pinColors.length];
+    const tr = item.traj;
+    pCtx.strokeStyle = col;
+    pCtx.lineWidth = 1.6;
+    pCtx.globalAlpha = 0.72;
+    pCtx.beginPath();
+    for (let i = 0; i <= tr.steps; i += 2) {
+      const x = uToX(tr.pts[2 * i]), y = vToY(tr.pts[2 * i + 1]);
+      if (i === 0) pCtx.moveTo(x, y); else pCtx.lineTo(x, y);
+    }
+    pCtx.stroke();
+    pCtx.globalAlpha = 1.0;
+    // Start marker
+    pCtx.fillStyle = col;
+    pCtx.beginPath();
+    pCtx.arc(uToX(item.u0), vToY(item.v0), 4.5, 0, Math.PI * 2);
+    pCtx.fill();
+  });
+
+  // 7. Current trajectory
+  const maxIdx = animLimitIdx === null ? traj.steps : Math.min(animLimitIdx, traj.steps);
+  pCtx.strokeStyle = traj.alive ? "#1d4ed8" : "#991b1b";
+  pCtx.lineWidth = 2.2;
+  pCtx.beginPath();
+  for (let i = 0; i <= maxIdx; i++) {
+    const x = uToX(traj.pts[2 * i]), y = vToY(traj.pts[2 * i + 1]);
+    if (i === 0) pCtx.moveTo(x, y); else pCtx.lineTo(x, y);
+  }
+  pCtx.stroke();
+
+  // Moving head dot during animation
+  if (animLimitIdx !== null) {
+    const hx = uToX(traj.pts[2 * maxIdx]), hy = vToY(traj.pts[2 * maxIdx + 1]);
+    pCtx.fillStyle = "#f59e0b";
+    pCtx.strokeStyle = "#111";
+    pCtx.lineWidth = 1.5;
+    pCtx.beginPath(); pCtx.arc(hx, hy, 5.5, 0, Math.PI * 2); pCtx.fill(); pCtx.stroke();
+  }
+
+  // 8. Equilibria markers
+  // Origin E0
+  pCtx.fillStyle = "#111";
+  pCtx.fillRect(uToX(0) - 4, vToY(0) - 4, 8, 8);
+  bData.eqs.forEach(eq => {
+    const x = uToX(eq.u), y = vToY(eq.v);
+    if (eq.type === "saddle") {
+      pCtx.save();
+      pCtx.translate(x, y);
+      pCtx.rotate(Math.PI / 4);
+      pCtx.fillStyle = "#4b5563";
+      pCtx.fillRect(-4.5, -4.5, 9, 9);
+      pCtx.restore();
+    } else if (eq.type === "stable") {
+      pCtx.fillStyle = "#0e7c5b";
+      pCtx.strokeStyle = "#fff";
+      pCtx.lineWidth = 1.5;
+      pCtx.beginPath(); pCtx.arc(x, y, 6.5, 0, Math.PI * 2); pCtx.fill(); pCtx.stroke();
+    } else {
+      pCtx.fillStyle = "#fff";
+      pCtx.strokeStyle = "#7b2cbf";
+      pCtx.lineWidth = 2.2;
+      pCtx.beginPath(); pCtx.arc(x, y, 6, 0, Math.PI * 2); pCtx.fill(); pCtx.stroke();
+    }
+  });
+
+  // 9. Current Initial Condition Marker (big star/ring)
+  const sx = uToX(state.u0), sy = vToY(state.v0);
+  pCtx.fillStyle = "#fff";
+  pCtx.strokeStyle = "#111827";
+  pCtx.lineWidth = 2.4;
+  pCtx.beginPath(); pCtx.arc(sx, sy, 6.5, 0, Math.PI * 2); pCtx.fill(); pCtx.stroke();
+  pCtx.fillStyle = traj.alive ? "#1d4ed8" : "#dc2626";
+  pCtx.beginPath(); pCtx.arc(sx, sy, 3.2, 0, Math.PI * 2); pCtx.fill();
+
+  pCtx.restore();
+
+  // Axes & ticks
+  pCtx.strokeStyle = "#334155";
+  pCtx.lineWidth = 1.2;
+  pCtx.strokeRect(PAD.l, PAD.t, pw, ph);
+  pCtx.fillStyle = "#334155";
+  pCtx.font = "12px sans-serif";
+  pCtx.textAlign = "center";
+  for (let u = 0; u <= 1.01; u += 0.2) {
+    const x = uToX(u);
+    pCtx.beginPath(); pCtx.moveTo(x, H - PAD.b); pCtx.lineTo(x, H - PAD.b + 5); pCtx.stroke();
+    pCtx.fillText(u.toFixed(1), x, H - PAD.b + 18);
+  }
+  pCtx.font = "bold 13px sans-serif";
+  pCtx.fillText("植物平均丰度 u", PAD.l + pw / 2, H - 8);
+
+  pCtx.textAlign = "right";
+  pCtx.font = "12px sans-serif";
+  for (let v = 0; v <= 0.61; v += 0.1) {
+    const y = vToY(v);
+    pCtx.beginPath(); pCtx.moveTo(PAD.l, y); pCtx.lineTo(PAD.l - 5, y); pCtx.stroke();
+    pCtx.fillText(v.toFixed(1), PAD.l - 8, y + 4);
+  }
+  pCtx.save();
+  pCtx.translate(16, PAD.t + ph / 2);
+  pCtx.rotate(-Math.PI / 2);
+  pCtx.textAlign = "center";
+  pCtx.font = "bold 13px sans-serif";
+  pCtx.fillText("传粉者平均丰度 v", 0, 0);
+  pCtx.restore();
+}
+
+function drawTimeSeries(traj, animLimitIdx) {
+  const W = tsCanvas.width, H = tsCanvas.height;
+  const pad = { l: 52, r: 18, t: 14, b: 34 };
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+  tCtx.clearRect(0, 0, W, H);
+  tCtx.fillStyle = "#fff";
+  tCtx.fillRect(0, 0, W, H);
+
+  const yMax = Math.max(0.65, state.u0 * 1.05, state.v0 * 1.05);
+  const tMax = traj.steps * traj.dt;
+  const tx = t => pad.l + (t / tMax) * pw;
+  const ty = val => H - pad.b - (val / yMax) * ph;
+
+  // Grid
+  tCtx.strokeStyle = "rgba(0,0,0,0.06)";
+  tCtx.lineWidth = 1;
+  for (let t = 100; t <= tMax; t += 100) {
+    tCtx.beginPath(); tCtx.moveTo(tx(t), pad.t); tCtx.lineTo(tx(t), H - pad.b); tCtx.stroke();
+  }
+
+  const maxIdx = animLimitIdx === null ? traj.steps : Math.min(animLimitIdx, traj.steps);
+
+  // u(t)
+  tCtx.strokeStyle = "#0e7c5b";
+  tCtx.lineWidth = 2.0;
+  tCtx.beginPath();
+  for (let i = 0; i <= maxIdx; i += 2) {
+    const x = tx(i * traj.dt), y = ty(traj.pts[2 * i]);
+    if (i === 0) tCtx.moveTo(x, y); else tCtx.lineTo(x, y);
+  }
+  tCtx.stroke();
+
+  // v(t)
+  tCtx.strokeStyle = "#d97706";
+  tCtx.lineWidth = 2.0;
+  tCtx.beginPath();
+  for (let i = 0; i <= maxIdx; i += 2) {
+    const x = tx(i * traj.dt), y = ty(traj.pts[2 * i + 1]);
+    if (i === 0) tCtx.moveTo(x, y); else tCtx.lineTo(x, y);
+  }
+  tCtx.stroke();
+
+  // Axes
+  tCtx.strokeStyle = "#334155";
+  tCtx.lineWidth = 1.1;
+  tCtx.strokeRect(pad.l, pad.t, pw, ph);
+  tCtx.fillStyle = "#334155";
+  tCtx.font = "11.5px sans-serif";
+  tCtx.textAlign = "center";
+  for (let t = 0; t <= tMax; t += 100) {
+    tCtx.fillText(String(t), tx(t), H - pad.b + 15);
+  }
+  tCtx.fillText("时间 t", pad.l + pw / 2, H - 5);
+
+  tCtx.textAlign = "right";
+  for (let k = 0; k <= 3; k++) {
+    const v = (yMax * k) / 3;
+    tCtx.fillText(v.toFixed(2), pad.l - 6, ty(v) + 4);
+  }
+}
+
+function updateStatusBox(traj) {
+  const box = document.getElementById("statusBox");
+  const title = document.getElementById("statusTitle");
+  const detail = document.getElementById("statusDetail");
+  if (traj.alive) {
+    box.className = "status-box ok";
+    if (traj.oscillatory) {
+      title.textContent = "归宿：持续振荡（进入稳定极限环 Γ）";
+      detail.textContent = `初值 (${state.u0.toFixed(3)}, ${state.v0.toFixed(3)}) 位于极限环吸引域内；长期 u ∈ [${traj.uMinTail.toFixed(3)}, ${traj.uMaxTail.toFixed(3)}]。`;
+    } else {
+      title.textContent = "归宿：稳定共存（收敛至平衡点 E*）";
+      detail.textContent = `初值 (${state.u0.toFixed(3)}, ${state.v0.toFixed(3)}) 位于共存吸引域内；终态 (${traj.uEnd.toFixed(3)}, ${traj.vEnd.toFixed(3)})。`;
+    }
+  } else {
+    box.className = "status-box danger";
+    title.textContent = "归宿：群落灭绝（坠入原点 E₀ = (0, 0)）";
+    detail.textContent = `初值 (${state.u0.toFixed(3)}, ${state.v0.toFixed(3)}) 落在灭绝吸引域 Ω(E₀) 中。`;
+  }
+}
+
+// ============================================================
+// 4. Interaction Wiring
+// ============================================================
+function stopAnim() {
+  state.animating = false;
+  if (state.animReq) cancelAnimationFrame(state.animReq);
+  state.animReq = null;
+  document.getElementById("btnAnim").textContent = "播放动画";
+}
+
+function setRu(val) {
+  stopAnim();
+  state.ru = val;
+  state.pinned = [];
+  currentTraj = null;
+  document.getElementById("ruSlider").value = val;
+  document.getElementById("ruNum").value = val.toFixed(4);
+  document.querySelectorAll("#presetGrid .btn").forEach(b => {
+    b.classList.toggle("active", Math.abs(parseFloat(b.dataset.ru) - val) < 1e-5);
+  });
+  document.getElementById("basinStatus").textContent = "计算吸引域中...";
+  setTimeout(() => {
+    getBasinData(state.ru);
+    document.getElementById("basinStatus").textContent = `当前 rᵤ = ${state.ru.toFixed(4)}`;
+    drawAll();
+  }, 10);
+}
+
+function setIC(u0, v0) {
+  stopAnim();
+  state.u0 = Math.min(U_MAX, Math.max(0.001, u0));
+  state.v0 = Math.min(V_MAX, Math.max(0.001, v0));
+  document.getElementById("u0Slider").value = state.u0;
+  document.getElementById("u0Num").value = state.u0.toFixed(3);
+  document.getElementById("v0Slider").value = state.v0;
+  document.getElementById("v0Num").value = state.v0.toFixed(3);
+  currentTraj = integrateTrajectory(state.u0, state.v0, state.ru);
+  drawAll();
+}
+
+// Preset buttons
+document.querySelectorAll("#presetGrid .btn").forEach(btn => {
+  btn.addEventListener("click", () => setRu(parseFloat(btn.dataset.ru)));
+});
+document.getElementById("ruSlider").addEventListener("input", e => setRu(parseFloat(e.target.value)));
+document.getElementById("ruNum").addEventListener("change", e => setRu(parseFloat(e.target.value)));
+
+// IC sliders & numbers
+document.getElementById("u0Slider").addEventListener("input", e => setIC(parseFloat(e.target.value), state.v0));
+document.getElementById("u0Num").addEventListener("change", e => setIC(parseFloat(e.target.value), state.v0));
+document.getElementById("v0Slider").addEventListener("input", e => setIC(state.u0, parseFloat(e.target.value)));
+document.getElementById("v0Num").addEventListener("change", e => setIC(state.u0, parseFloat(e.target.value)));
+
+// Quick test buttons at v0 = 0.3
+document.getElementById("btnTestLow").addEventListener("click", () => setIC(0.06, 0.30));
+document.getElementById("btnTestMid").addEventListener("click", () => setIC(0.35, 0.30));
+document.getElementById("btnTestHigh").addEventListener("click", () => setIC(0.82, 0.30));
+
+// Checkboxes
+["chkBasin", "chkNullclines", "chkQuiver", "chkSlice"].forEach(id => {
+  document.getElementById(id).addEventListener("change", e => {
+    state.showBasin = document.getElementById("chkBasin").checked;
+    state.showNullclines = document.getElementById("chkNullclines").checked;
+    state.showQuiver = document.getElementById("chkQuiver").checked;
+    state.showSlice = document.getElementById("chkSlice").checked;
+    drawAll();
+  });
+});
+
+// Pin & Clear
+document.getElementById("btnPin").addEventListener("click", () => {
+  if (!currentTraj) return;
+  state.pinned.push({ u0: state.u0, v0: state.v0, traj: currentTraj });
+  drawAll();
+});
+document.getElementById("btnClear").addEventListener("click", () => {
+  state.pinned = [];
+  drawAll();
+});
+
+// Animation
+document.getElementById("btnAnim").addEventListener("click", () => {
+  if (state.animating) { stopAnim(); drawAll(); return; }
+  if (!currentTraj) currentTraj = integrateTrajectory(state.u0, state.v0, state.ru);
+  state.animating = true;
+  state.animIdx = 0;
+  document.getElementById("btnAnim").textContent = "暂停动画";
+  function step() {
+    if (!state.animating) return;
+    state.animIdx += 28;
+    if (state.animIdx >= currentTraj.steps) {
+      drawAll(currentTraj.steps);
+      stopAnim();
+      return;
+    }
+    drawAll(state.animIdx);
+    state.animReq = requestAnimationFrame(step);
+  }
+  state.animReq = requestAnimationFrame(step);
+});
+
+// Mouse click & drag on phase canvas
+let dragging = false;
+function handlePointer(e) {
+  const rect = phaseCanvas.getBoundingClientRect();
+  const cx = (e.clientX - rect.left) * (phaseCanvas.width / rect.width);
+  const cy = (e.clientY - rect.top) * (phaseCanvas.height / rect.height);
+  const u = xToU(cx), v = yToV(cy);
+  if (u >= U_MIN && u <= U_MAX && v >= V_MIN && v <= V_MAX) {
+    setIC(u, v);
+  }
+}
+phaseCanvas.addEventListener("mousedown", e => { dragging = true; handlePointer(e); });
+window.addEventListener("mousemove", e => { if (dragging) handlePointer(e); });
+window.addEventListener("mouseup", () => { dragging = false; });
+
+// Initial render
+setRu(-0.2168);
+</script>
+  </article>
+</BaseLayout>
